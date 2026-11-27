@@ -22,17 +22,19 @@ function mat(name) {
 }
 
 function box(w, h, d, color, x = 0, y = 0, z = 0, matOpts = {}) {
+  const { rough, metal, ...rest } = matOpts;
   const m = new THREE.Mesh(
     new THREE.BoxGeometry(w, h, d),
-    new THREE.MeshStandardMaterial({ color, roughness: matOpts.rough ?? 0.6, metalness: matOpts.metal ?? 0.2, ...matOpts })
+    new THREE.MeshStandardMaterial({ color, roughness: rough ?? 0.6, metalness: metal ?? 0.2, ...rest })
   );
   m.position.set(x, y, z);
   return m;
 }
 function cyl(r, len, color, x = 0, y = 0, z = 0, axis = 'z', matOpts = {}) {
+  const { rough, metal, ...rest } = matOpts;
   const m = new THREE.Mesh(
     new THREE.CylinderGeometry(r, r, len, 14),
-    new THREE.MeshStandardMaterial({ color, roughness: matOpts.rough ?? 0.45, metalness: matOpts.metal ?? 0.65, ...matOpts })
+    new THREE.MeshStandardMaterial({ color, roughness: rough ?? 0.45, metalness: metal ?? 0.65, ...rest })
   );
   if (axis === 'z') m.rotation.x = Math.PI / 2;
   if (axis === 'x') m.rotation.z = Math.PI / 2;

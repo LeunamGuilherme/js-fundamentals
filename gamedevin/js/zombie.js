@@ -76,7 +76,7 @@ export class Zombie {
     this.maxHp = 60 + (round - 1) * 22;
     this.hp = this.maxHp;
     this.speed = Math.min(2.0 + round * 0.28, 5.2) * (0.9 + Math.random() * 0.2);
-    this.damage = Math.min(25 + (round - 1) * 5, 50);
+    this.damage = Math.min(14 + (round - 1) * 4, 40);
     this.attackCd = 0;
     this.walkT = Math.random() * 10;
     this.dead = false;

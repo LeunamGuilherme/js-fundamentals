@@ -94,7 +94,7 @@ const weaponSlots = { Digit1: 'pistol', Digit2: 'mp5', Digit3: 'shotgun', Digit4
 let current = 'pistol';
 let owned = new Set(['pistol']);
 let fireTimer = 0, mouseDown = false, ads = false, triggerFree = true;
-let recoilPitch = 0;
+let recoilPitch = 0, regenWait = 0, regenTick = 0;
 
 // ---------- zumbis / rounds ----------
 const zombies = [];
@@ -260,6 +260,7 @@ if (location.search.includes('vm')) startEl.style.display = 'none';
 // debug: ?papnear teleporta pra frente da máquina; ?papup=N aplica N tiers na arma atual
 if (location.search.includes('papnear')) { map.unlockedZones.add('PAP_ROOM'); player.pos.set(0, 0, -15.2); player.yaw = 0; player.points = 50000; }
 window.__dbg = () => ({ pos: player.pos.toArray(), cam: camera.position.toArray(), hp: player.hp });
+window.__hurt = (n = 20) => { player.hp -= n; regenWait = 4; regenTick = 0; hud.hp(player.hp, player.maxHp); };
 let pendingPap = parseInt((location.search.match(/papup=(\d)/) || [])[1] || '0', 10);
 startEl.addEventListener('click', () => {
   if (player.hp <= 0) { location.reload(); return; }
@@ -590,6 +591,7 @@ function loop() {
       if (!z.dead) map.moveZombie(z, player.pos, z.speed, dt);
       const alive = z.update(dt, player.pos, dmg => {
         player.hp -= dmg;
+        regenWait = 4; regenTick = 0;
         hud.hp(player.hp, player.maxHp);
         hud.damage();
         if (player.hp <= 0) {
@@ -599,6 +601,19 @@ function loop() {
       });
       if (!alive) zombies.splice(i, 1);
     }
+
+    // regen de vida: após 4s sem dano, recupera +10 a cada 0.9s
+    if (player.hp < player.maxHp) {
+      regenWait -= dt;
+      if (regenWait <= 0) {
+        regenTick += dt;
+        if (regenTick >= 0.9) {
+          regenTick = 0;
+          player.hp = Math.min(player.maxHp, player.hp + 10);
+          hud.hp(player.hp, player.maxHp);
+        }
+      }
+    } else regenTick = 0;
 
     // rounds
     if (toSpawn > 0) {

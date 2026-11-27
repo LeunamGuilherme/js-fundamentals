@@ -116,15 +116,13 @@ export class Zombie {
     const dir = new THREE.Vector3().subVectors(playerPos, this.root.position);
     dir.y = 0;
     const dist = dir.length();
-    if (dist > 0.01) {
+    if (this.hasEnteredArena && dist > 0.01) {
       dir.normalize();
       this.root.rotation.y = Math.atan2(dir.x, dir.z);
     }
 
-    // anda até perto; ataca em alcance
-    if (dist > 1.3) {
-      this.root.position.addScaledVector(dir, this.speed * dt);
-    } else {
+    // ataca só depois de pular a janela e estar em alcance (movimento é do map.moveZombie)
+    if (this.hasEnteredArena && dist <= 1.3) {
       this.attackCd -= dt;
       if (this.attackCd <= 0) {
         this.attackCd = 0.9;
@@ -144,7 +142,7 @@ export class Zombie {
     this.headG.rotation.z = s * 0.1;
     this.headG.rotation.x = 0.15 + Math.sin(this.walkT * 0.5) * 0.06;
     this.jaw.position.y = -0.01 - Math.abs(c) * 0.045;
-    this.root.position.y = Math.abs(s) * 0.05;
+    if (!this.isClimbingWindow) this.root.position.y = Math.abs(s) * 0.05;
     return true;
   }
 }

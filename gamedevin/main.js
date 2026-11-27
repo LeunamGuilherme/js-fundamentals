@@ -107,14 +107,14 @@ function startRound(n) {
   hud.announce(`ROUND ${n}`);
 }
 function spawnZombie() {
+  // nasce numa janela barricada aleatória das zonas destravadas
   const pts = map.getActiveSpawnPoints();
-  let best = pts[0], bd = -1;
-  for (const p of pts) {
-    const d = p.distanceTo(player.pos);
-    if (d > bd) { bd = d; best = p; }
-  }
-  const pos = best.clone().add(new THREE.Vector3((Math.random() - 0.5) * 6, 0, (Math.random() - 0.5) * 6));
-  const z = new Zombie(scene, pos, round);
+  const sp = pts[Math.floor(Math.random() * pts.length)];
+  const z = new Zombie(scene, sp.pos, round);
+  z.spawnWindow = sp.window;
+  z.hasEnteredArena = false;
+  z.isClimbingWindow = false;
+  z.climbProgress = 0;
   z.root.traverse(o => { o.userData.zombie = z; });
   zombies.push(z);
 }
@@ -352,6 +352,17 @@ function tryBuy(ammoOnly) {
     }
     return;
   }
+  // janelas com tábuas faltando: reconstrói uma tábua por clique (+10 pts)
+  for (const win of map.windows) {
+    if (win.plankCount >= win.maxPlanks || player.pos.distanceTo(win.position) >= 3.2) continue;
+    if (!ammoOnly) {
+      map.repairWindowPlank(win, pts => {
+        player.points += pts;
+        hud.points(player.points);
+      });
+    }
+    return;
+  }
   for (const wb of map.wallBuys) {
     if (player.pos.distanceTo(wb.position) >= 3.2) continue;
     const wid = buyToWeapon[wb.weaponId];
@@ -541,6 +552,12 @@ function loop() {
         break;
       }
     }
+    if (!promptText) for (const win of map.windows) {
+      if (win.plankCount < win.maxPlanks && player.pos.distanceTo(win.position) < 3.2) {
+        promptText = `[F] Reconstruir barricada ${win.plankCount}/${win.maxPlanks} — +10 pts`;
+        break;
+      }
+    }
     if (!promptText) for (const wb of map.wallBuys) {
       if (player.pos.distanceTo(wb.position) < 3.2) {
         const wid = buyToWeapon[wb.weaponId];
@@ -567,9 +584,11 @@ function loop() {
     camera.fov += ((ads ? 56 : 75) - camera.fov) * Math.min(1, dt * 11);
     camera.updateProjectionMatrix();
 
-    // zumbis
+    // zumbis: mapa guia a navegação (janela → tábuas → zonas); Zombie cuida do ataque/animação
     for (let i = zombies.length - 1; i >= 0; i--) {
-      const alive = zombies[i].update(dt, player.pos, dmg => {
+      const z = zombies[i];
+      if (!z.dead) map.moveZombie(z, player.pos, z.speed, dt);
+      const alive = z.update(dt, player.pos, dmg => {
         player.hp -= dmg;
         hud.hp(player.hp, player.maxHp);
         hud.damage();

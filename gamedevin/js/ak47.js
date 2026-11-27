@@ -13,8 +13,7 @@ function akAudio() {
 }
 
 /**
- * Textura procedural do receptor e tampa nervurada em aço oxidado gasto
- * (Mantém brilho metálico nas quinas sem ficar preto chapado)
+ * Textura procedural de aço oxidado gasto com rebites e marcações russas
  */
 function createAKSteelTexture() {
   const canvas = document.createElement('canvas');
@@ -22,47 +21,38 @@ function createAKSteelTexture() {
   canvas.height = 128;
   const ctx = canvas.getContext('2d');
 
-  // Base aço parkerizado/azulado gasto
   const grad = ctx.createLinearGradient(0, 0, 0, 128);
-  grad.addColorStop(0, '#6a727c');
-  grad.addColorStop(0.3, '#4c535c');
-  grad.addColorStop(0.75, '#3b4149');
+  grad.addColorStop(0, '#6c747e');
+  grad.addColorStop(0.35, '#4e555e');
+  grad.addColorStop(0.8, '#3b4148');
   grad.addColorStop(1, '#2b3036');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 256, 128);
 
-  // Micro-desgaste metálico escovado
+  // Escovado metálico fino
   for (let i = 0; i < 650; i++) {
     const x = (i * 71) % 256;
     const y = (i * 37) % 128;
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(20, 24, 28, 0.18)' : 'rgba(175, 188, 204, 0.14)';
-    ctx.fillRect(x, y, 4, 1.5);
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(20, 24, 28, 0.16)' : 'rgba(185, 198, 214, 0.14)';
+    ctx.fillRect(x, y, 5, 1);
   }
 
-  // Vincos estampados do receptor da AKM + rebites de aço
-  ctx.fillStyle = '#25292e';
-  ctx.fillRect(18, 76, 86, 12);
-  ctx.strokeStyle = 'rgba(185, 198, 212, 0.35)';
-  ctx.lineWidth = 1.5;
-  ctx.strokeRect(18, 76, 86, 12);
-
-  // Rebites icônicos na lateral do receptor
+  // Rebites do receptor estampado
   const rivets = [
-    [28, 36], [52, 36], [28, 102], [116, 42], [116, 98], [218, 42], [218, 98],
+    [28, 42], [52, 42], [28, 98], [116, 46], [116, 94], [218, 46], [218, 94],
   ];
   rivets.forEach(([rx, ry]) => {
-    ctx.fillStyle = '#22262b';
+    ctx.fillStyle = '#202429';
     ctx.beginPath();
-    ctx.arc(rx, ry, 4.2, 0, Math.PI * 2);
+    ctx.arc(rx, ry, 3.8, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#8e99a6';
+    ctx.fillStyle = '#929eab';
     ctx.beginPath();
-    ctx.arc(rx - 1, ry - 1, 2.2, 0, Math.PI * 2);
+    ctx.arc(rx - 0.8, ry - 0.8, 2.0, 0, Math.PI * 2);
     ctx.fill();
   });
 
-  // Marcações do seletor de tiro russo (АВ / ОД)
-  ctx.fillStyle = 'rgba(210, 220, 230, 0.45)';
+  ctx.fillStyle = 'rgba(215, 225, 235, 0.42)';
   ctx.font = 'bold 10px monospace';
   ctx.fillText('АВ', 156, 62);
   ctx.fillText('ОД', 156, 88);
@@ -79,19 +69,17 @@ function createAKWoodTexture() {
   canvas.height = 128;
   const ctx = canvas.getContext('2d');
 
-  ctx.fillStyle = '#6e3f22';
+  ctx.fillStyle = '#734122';
   ctx.fillRect(0, 0, 256, 128);
 
-  // Camadas horizontais da madeira laminada soviética
   for (let y = 0; y < 128; y += 4) {
     const shade = Math.sin(y * 0.25) * 18;
-    ctx.fillStyle = shade > 0 ? 'rgba(155, 92, 48, 0.32)' : 'rgba(46, 22, 10, 0.32)';
+    ctx.fillStyle = shade > 0 ? 'rgba(162, 96, 50, 0.30)' : 'rgba(46, 22, 10, 0.30)';
     ctx.fillRect(0, y, 256, 2.5);
   }
 
-  // Veios orgânicos ondulados
-  ctx.strokeStyle = 'rgba(38, 18, 8, 0.28)';
-  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = 'rgba(38, 18, 8, 0.26)';
+  ctx.lineWidth = 1.4;
   for (let i = 0; i < 14; i++) {
     const y0 = 6 + i * 9;
     ctx.beginPath();
@@ -104,7 +92,7 @@ function createAKWoodTexture() {
 }
 
 /**
- * Textura do carregador curvo estampado em aço com nervuras verticais
+ * Textura do carregador curvo estampado em aço fosco
  */
 function createAKMagTexture() {
   const canvas = document.createElement('canvas');
@@ -112,55 +100,25 @@ function createAKMagTexture() {
   canvas.height = 128;
   const ctx = canvas.getContext('2d');
 
-  ctx.fillStyle = '#363b42';
+  const grad = ctx.createLinearGradient(0, 0, 128, 0);
+  grad.addColorStop(0, '#3a4048');
+  grad.addColorStop(0.5, '#505863');
+  grad.addColorStop(1, '#32373e');
+  ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 128, 128);
 
-  // Nervuras horizontais de reforço do carregador de 30 balas
-  for (let y = 12; y < 118; y += 16) {
-    ctx.fillStyle = '#202328';
-    ctx.fillRect(10, y, 108, 5);
-    ctx.fillStyle = '#636c78';
-    ctx.fillRect(10, y + 5, 108, 2);
+  for (let i = 0; i < 300; i++) {
+    const x = (i * 53) % 128;
+    const y = (i * 29) % 128;
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(18, 20, 24, 0.16)' : 'rgba(155, 168, 182, 0.12)';
+    ctx.fillRect(x, y, 2, 2);
   }
 
-  // Nervura vertical central
-  ctx.fillStyle = '#4f5761';
-  ctx.fillRect(58, 6, 12, 116);
-
   return new THREE.CanvasTexture(canvas);
 }
 
 /**
- * Textura das balas 7.62x39mm douradas no topo do carregador (visível na recarga)
- */
-function createBrassAmmoTexture() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 64;
-  canvas.height = 64;
-  const ctx = canvas.getContext('2d');
-
-  ctx.fillStyle = '#1b1d20';
-  ctx.fillRect(0, 0, 64, 64);
-
-  // Duas munições 7.62mm em latão e ponta de cobre
-  [18, 42].forEach((y) => {
-    const grad = ctx.createLinearGradient(0, y - 6, 0, y + 6);
-    grad.addColorStop(0, '#9e7a28');
-    grad.addColorStop(0.5, '#f2cd68');
-    grad.addColorStop(1, '#7a5c18');
-    ctx.fillStyle = grad;
-    ctx.fillRect(6, y - 5, 36, 10);
-
-    // Ogiva de cobre na ponta
-    ctx.fillStyle = '#b86235';
-    ctx.fillRect(42, y - 4, 16, 8);
-  });
-
-  return new THREE.CanvasTexture(canvas);
-}
-
-/**
- * Textura da escala graduada da alça de mira tangente
+ * Textura da régua graduada da alça de mira tangente
  */
 function createRearSightScaleTexture() {
   const canvas = document.createElement('canvas');
@@ -171,7 +129,7 @@ function createRearSightScaleTexture() {
   ctx.fillStyle = '#2d3238';
   ctx.fillRect(0, 0, 64, 128);
 
-  ctx.fillStyle = '#c8d2dc';
+  ctx.fillStyle = '#d0dae4';
   for (let y = 12; y < 116; y += 12) {
     ctx.fillRect(10, y, 14, 2);
     ctx.fillRect(40, y, 14, 2);
@@ -182,142 +140,170 @@ function createRearSightScaleTexture() {
 }
 
 /**
- * Constrói a AK-47 / AKM detalhada com animações completas de Saque, Recarga, Tiro e ADS
+ * Constrói a AK-47 / AKM refinada com corpo esculpido, carregador curvo contínuo
+ * e puxada do ferrolho corretamente posicionada no lado direito (+X)
  */
 export function createAK47Viewmodel() {
   const gun = new THREE.Group();
-  gun.name = 'AK47_MasterViewmodel';
+  gun.name = 'AK47_RefinedViewmodel';
 
-  // Grupo interno animado para tilts de saque e recarga sem conflitar com o recuo físico
   const animRoot = new THREE.Group();
   gun.add(animRoot);
 
-  // Materiais otimizados e legíveis
+  // Materiais calibrados
   const steelMat = new THREE.MeshStandardMaterial({
     map: createAKSteelTexture(),
-    color: 0xc8d0da,
-    roughness: 0.40,
-    metalness: 0.36,
+    color: 0xcbd3dd,
+    roughness: 0.38,
+    metalness: 0.34,
+  });
+
+  const dustCoverMat = new THREE.MeshStandardMaterial({
+    color: 0x626a74,
+    roughness: 0.34,
+    metalness: 0.42,
   });
 
   const darkSteelMat = new THREE.MeshStandardMaterial({
-    color: 0x2b3036,
+    color: 0x2a2f36,
     roughness: 0.44,
-    metalness: 0.38,
+    metalness: 0.35,
   });
 
   const chromeBoltMat = new THREE.MeshStandardMaterial({
-    color: 0xb8c2ce,
-    roughness: 0.25,
+    color: 0xc2ccd8,
+    roughness: 0.24,
     metalness: 0.55,
   });
 
   const woodMat = new THREE.MeshStandardMaterial({
     map: createAKWoodTexture(),
-    roughness: 0.58,
-    metalness: 0.06,
+    roughness: 0.56,
+    metalness: 0.05,
   });
 
   const bakeliteGripMat = new THREE.MeshStandardMaterial({
-    color: 0x592b18,
-    roughness: 0.62,
+    color: 0x5c2c18,
+    roughness: 0.60,
     metalness: 0.08,
   });
 
   const magMat = new THREE.MeshStandardMaterial({
     map: createAKMagTexture(),
-    color: 0xb0b8c2,
-    roughness: 0.44,
-    metalness: 0.35,
+    roughness: 0.42,
+    metalness: 0.34,
   });
 
-  const brassMat = new THREE.MeshStandardMaterial({
-    map: createBrassAmmoTexture(),
-    roughness: 0.28,
-    metalness: 0.65,
+  const brassCaseMat = new THREE.MeshStandardMaterial({
+    color: 0xe3be5b,
+    roughness: 0.26,
+    metalness: 0.68,
+  });
+
+  const copperTipMat = new THREE.MeshStandardMaterial({
+    color: 0xb86234,
+    roughness: 0.30,
+    metalness: 0.62,
   });
 
   // ==========================================
-  // 1. RECEPTOR ESTAMPADO & TAMPA NERVURADA (DUST COVER)
+  // 1. RECEPTOR & TAMPA SUPERIOR ESCULPIDA (Peça Única Chanfrada)
   // ==========================================
-  // Corpo principal do receptor (z = -0.045 até +0.165)
-  const receiver = new THREE.Mesh(
-    new THREE.BoxGeometry(0.032, 0.034, 0.212),
-    steelMat
-  );
-  receiver.position.set(0, 0.014, 0.060);
-  animRoot.add(receiver);
+  const bodyShape = new THREE.Shape();
+  const halfW = 0.0155;
+  bodyShape.moveTo(-halfW, 0.000);
+  bodyShape.lineTo(halfW, 0.000);
+  bodyShape.lineTo(halfW, 0.028);
+  // Arco superior contínuo do dust cover (sem degrau entre caixa e cilindro)
+  bodyShape.absarc(0, 0.028, halfW, 0, Math.PI, false);
+  bodyShape.lineTo(-halfW, 0.000);
+  bodyShape.closePath();
 
-  // Tampa superior arredondada (Dust Cover)
-  const dustCover = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.0158, 0.0165, 0.205, 16, 1, false, -Math.PI * 0.5, Math.PI),
-    steelMat
-  );
-  dustCover.rotation.x = Math.PI / 2;
-  dustCover.position.set(0, 0.030, 0.062);
-  animRoot.add(dustCover);
+  const bodyLen = 0.208;
+  const bodyGeo = new THREE.ExtrudeGeometry(bodyShape, {
+    depth: bodyLen,
+    bevelEnabled: true,
+    bevelThickness: 0.0022,
+    bevelSize: 0.0012,
+    bevelSegments: 3,
+    curveSegments: 16,
+    steps: 1,
+  });
+  bodyGeo.translate(0, 0, -0.042);
 
-  // Nervura longitudinal central no topo do dust cover (detalhe visto no ADS)
+  const receiverMesh = new THREE.Mesh(bodyGeo, [dustCoverMat, steelMat]);
+  animRoot.add(receiverMesh);
+
+  // Nervura central discreta no topo do dust cover
   const topSpine = new THREE.Mesh(
-    new THREE.BoxGeometry(0.0055, 0.0024, 0.185),
-    steelMat
+    new THREE.BoxGeometry(0.0048, 0.0016, 0.178),
+    dustCoverMat
   );
-  topSpine.position.set(0, 0.0458, 0.062);
+  topSpine.position.set(0, 0.0445, 0.062);
   animRoot.add(topSpine);
 
-  // 3 nervuras transversais em relevo no dust cover (idênticas ao print 1 e 4)
-  [0.015, 0.062, 0.110].forEach((rz) => {
+  // 3 nervuras estampadas RENTES à curva do dust cover (sem parecer arame solto)
+  [0.016, 0.064, 0.112].forEach((rz) => {
     const rib = new THREE.Mesh(
-      new THREE.TorusGeometry(0.0162, 0.0016, 6, 16, Math.PI),
-      steelMat
+      new THREE.TorusGeometry(0.0158, 0.0009, 6, 18, Math.PI * 0.92),
+      dustCoverMat
     );
-    rib.position.set(0, 0.030, rz);
+    rib.rotation.z = Math.PI * 0.04;
+    rib.position.set(0, 0.0284, rz);
     animRoot.add(rib);
   });
 
-  // Botão traseiro da mola recuperadora (retângulo estriado na ponta traseira)
+  // Marca estampada oval acima do encaixe do carregador (Magwell Dimple)
+  [-1, 1].forEach((side) => {
+    const dimple = new THREE.Mesh(
+      new THREE.BoxGeometry(0.0012, 0.007, 0.024),
+      darkSteelMat
+    );
+    dimple.position.set(side * 0.0162, 0.010, -0.012);
+    animRoot.add(dimple);
+  });
+
+  // Botão traseiro da mola recuperadora
   const rearRecoilButton = new THREE.Mesh(
-    new THREE.BoxGeometry(0.009, 0.009, 0.014),
+    new THREE.BoxGeometry(0.0085, 0.0085, 0.012),
     darkSteelMat
   );
-  rearRecoilButton.position.set(0, 0.030, 0.168);
+  rearRecoilButton.position.set(0, 0.029, 0.168);
   animRoot.add(rearRecoilButton);
 
-  // Alavanca seletora de tiro lateral direita (Safety/Fire Selector)
+  // Alavanca seletora de tiro no lado direito (+X)
   const selectorLever = new THREE.Mesh(
-    new THREE.BoxGeometry(0.0025, 0.007, 0.065),
+    new THREE.BoxGeometry(0.0022, 0.0065, 0.066),
     darkSteelMat
   );
-  selectorLever.position.set(0.0172, 0.016, 0.088);
-  selectorLever.rotation.x = 0.18;
+  selectorLever.position.set(0.0172, 0.016, 0.090);
+  selectorLever.rotation.x = 0.16;
   animRoot.add(selectorLever);
 
   // ==========================================
-  // 2. FERROLHO MÓVEL & ALAVANCA DE MANEJO (CHARGING HANDLE)
+  // 2. FERROLHO MÓVEL & ALAVANCA DE MANEJO NA DIREITA (+X)
   // ==========================================
-  // Recorte da janela de ejeção no lado direito
   const ejectionSlot = new THREE.Mesh(
-    new THREE.BoxGeometry(0.004, 0.013, 0.078),
+    new THREE.BoxGeometry(0.003, 0.012, 0.076),
     new THREE.MeshBasicMaterial({ color: 0x101215 })
   );
-  ejectionSlot.position.set(0.0155, 0.027, 0.012);
+  ejectionSlot.position.set(0.0156, 0.026, 0.012);
   animRoot.add(ejectionSlot);
 
-  // Grupo móvel do ferrolho (recua no tiro, no saque e na recarga)
   const boltGroup = new THREE.Group();
-  boltGroup.position.set(0, 0.027, 0.008);
+  boltGroup.position.set(0, 0.026, 0.008);
   animRoot.add(boltGroup);
 
   const boltCarrier = new THREE.Mesh(
-    new THREE.BoxGeometry(0.004, 0.011, 0.068),
+    new THREE.BoxGeometry(0.0036, 0.0105, 0.068),
     chromeBoltMat
   );
-  boltCarrier.position.set(0.0158, 0, 0);
+  boltCarrier.position.set(0.016, 0, 0);
   boltGroup.add(boltCarrier);
 
-  // Alavanca curva do ferrolho saindo para a direita (+X, visível no ADS)
+  // Haste e manopla do ferrolho no lado DIREITO (+X)
   const handleStem = new THREE.Mesh(
-    new THREE.BoxGeometry(0.022, 0.0055, 0.008),
+    new THREE.BoxGeometry(0.020, 0.005, 0.0075),
     darkSteelMat
   );
   handleStem.position.set(0.024, 0.001, -0.018);
@@ -325,7 +311,7 @@ export function createAK47Viewmodel() {
   boltGroup.add(handleStem);
 
   const handleKnob = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.0045, 0.004, 0.012, 10),
+    new THREE.CylinderGeometry(0.0042, 0.0038, 0.011, 10),
     darkSteelMat
   );
   handleKnob.rotation.z = Math.PI / 2;
@@ -333,82 +319,108 @@ export function createAK47Viewmodel() {
   boltGroup.add(handleKnob);
 
   // ==========================================
-  // 3. ALÇA DE MIRA TANGENTE (Centro de visada em Y = 0.056)
+  // 3. ALÇA DE MIRA TANGENTE ESCULPIDA (Perfil Baixo, Alinhada em Y = 0.056)
   // ==========================================
-  const rearSightBlock = new THREE.Mesh(
-    new THREE.BoxGeometry(0.028, 0.018, 0.044),
-    darkSteelMat
-  );
-  rearSightBlock.position.set(0, 0.038, -0.058);
-  animRoot.add(rearSightBlock);
+  const trunnionShape = new THREE.Shape();
+  trunnionShape.moveTo(0.036, 0.026);
+  trunnionShape.lineTo(0.082, 0.026);
+  trunnionShape.lineTo(0.082, 0.042);
+  trunnionShape.lineTo(0.046, 0.051);
+  trunnionShape.lineTo(0.036, 0.049);
+  trunnionShape.closePath();
 
-  // Régua graduada inclinada da alça de mira
+  const trunnionGeo = new THREE.ExtrudeGeometry(trunnionShape, {
+    depth: 0.024,
+    bevelEnabled: true,
+    bevelThickness: 0.0012,
+    bevelSize: 0.001,
+    bevelSegments: 2,
+    steps: 1,
+  });
+  trunnionGeo.translate(0, 0, -0.012);
+  const rearSightBase = new THREE.Mesh(trunnionGeo, darkSteelMat);
+  rearSightBase.rotation.y = Math.PI / 2;
+  animRoot.add(rearSightBase);
+
+  // Régua graduada inclinada
   const rearSightLeaf = new THREE.Mesh(
-    new THREE.BoxGeometry(0.016, 0.004, 0.042),
+    new THREE.BoxGeometry(0.014, 0.0032, 0.042),
     new THREE.MeshStandardMaterial({
       map: createRearSightScaleTexture(),
-      roughness: 0.4,
-      metalness: 0.4,
+      roughness: 0.38,
+      metalness: 0.38,
     })
   );
-  rearSightLeaf.position.set(0, 0.050, -0.056);
+  rearSightLeaf.position.set(0, 0.051, -0.056);
   rearSightLeaf.rotation.x = 0.14;
   animRoot.add(rearSightLeaf);
 
-  // Entalhe em U da alça de mira (alinhado exatamente em Y = 0.056)
+  // Entalhe em U da alça de mira (alinhado em y = 0.056)
   [-1, 1].forEach((side) => {
     const notchWall = new THREE.Mesh(
-      new THREE.BoxGeometry(0.0065, 0.0055, 0.006),
+      new THREE.BoxGeometry(0.0052, 0.0046, 0.005),
       darkSteelMat
     );
-    notchWall.position.set(side * 0.0052, 0.0555, -0.036);
+    notchWall.position.set(side * 0.0046, 0.0556, -0.036);
     animRoot.add(notchWall);
   });
 
   // ==========================================
-  // 4. GUARDA-MÃO DE MADEIRA LAMINADA & TUBO DE GASES
+  // 4. GUARDA-MÃO DE MADEIRA LAMINADA ESCULPIDO
   // ==========================================
-  // Guarda-mão inferior de madeira
-  const lowerHandguard = new THREE.Mesh(
-    new THREE.BoxGeometry(0.033, 0.026, 0.148),
-    woodMat
-  );
-  lowerHandguard.position.set(0, 0.011, -0.152);
+  const handguardShape = new THREE.Shape();
+  handguardShape.moveTo(-0.012, -0.002);
+  handguardShape.lineTo(0.012, -0.002);
+  handguardShape.quadraticCurveTo(0.0185, 0.010, 0.0155, 0.021);
+  handguardShape.lineTo(-0.0155, 0.021);
+  handguardShape.quadraticCurveTo(-0.0185, 0.010, -0.012, -0.002);
+  handguardShape.closePath();
+
+  const lowerHandguardGeo = new THREE.ExtrudeGeometry(handguardShape, {
+    depth: 0.142,
+    bevelEnabled: true,
+    bevelThickness: 0.003,
+    bevelSize: 0.0015,
+    bevelSegments: 2,
+    steps: 1,
+  });
+  lowerHandguardGeo.translate(0, 0, -0.224);
+  const lowerHandguard = new THREE.Mesh(lowerHandguardGeo, woodMat);
   animRoot.add(lowerHandguard);
 
-  // Guarda-mão superior de madeira sobre o tubo de gases
+  // Guarda-mão superior de madeira sobre o tubo de gases (com fenda de ventilação real)
   const upperHandguard = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.013, 0.0135, 0.135, 14),
+    new THREE.CylinderGeometry(0.0122, 0.0128, 0.132, 16),
     woodMat
   );
   upperHandguard.rotation.x = Math.PI / 2;
-  upperHandguard.position.set(0, 0.031, -0.148);
+  upperHandguard.position.set(0, 0.032, -0.152);
   animRoot.add(upperHandguard);
 
-  // Abraçadeiras metálicas (Retainers) prendendo a madeira
-  [-0.082, -0.222].forEach((fz) => {
+  // Abraçadeiras metálicas dianteira e traseira
+  [-0.082, -0.224].forEach((fz) => {
     const ferrule = new THREE.Mesh(
-      new THREE.BoxGeometry(0.035, 0.034, 0.010),
+      new THREE.BoxGeometry(0.032, 0.032, 0.009),
       darkSteelMat
     );
     ferrule.position.set(0, 0.018, fz);
     animRoot.add(ferrule);
   });
 
-  // Tubo de gases frontal + Bloco de tomada de gases inclinado a 45°
+  // Tubo de gases + Bloco de tomada de gases inclinado a 45°
   const gasTube = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.0085, 0.0085, 0.075, 12),
+    new THREE.CylinderGeometry(0.0082, 0.0082, 0.072, 12),
     darkSteelMat
   );
   gasTube.rotation.x = Math.PI / 2;
-  gasTube.position.set(0, 0.031, -0.255);
+  gasTube.position.set(0, 0.031, -0.258);
   animRoot.add(gasTube);
 
   const gasBlock = new THREE.Mesh(
-    new THREE.BoxGeometry(0.016, 0.024, 0.020),
+    new THREE.BoxGeometry(0.015, 0.023, 0.018),
     darkSteelMat
   );
-  gasBlock.position.set(0, 0.024, -0.288);
+  gasBlock.position.set(0, 0.024, -0.290);
   gasBlock.rotation.x = -0.35;
   animRoot.add(gasBlock);
 
@@ -416,51 +428,55 @@ export function createAK47Viewmodel() {
   // 5. CANO, VARETA DE LIMPEZA, QUEBRA-CHAMAS & MASSA DE MIRA ( | )
   // ==========================================
   const barrel = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.0072, 0.0082, 0.225, 12),
+    new THREE.CylinderGeometry(0.0070, 0.0080, 0.225, 12),
     darkSteelMat
   );
   barrel.rotation.x = Math.PI / 2;
-  barrel.position.set(0, 0.016, -0.335);
+  barrel.position.set(0, 0.016, -0.338);
   animRoot.add(barrel);
 
-  // Vareta de limpeza sob o cano (detalhe clássico da AK-47)
   const cleaningRod = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.0022, 0.0022, 0.195, 8),
+    new THREE.CylinderGeometry(0.0020, 0.0020, 0.195, 8),
     chromeBoltMat
   );
   cleaningRod.rotation.x = Math.PI / 2;
-  cleaningRod.position.set(0, 0.005, -0.320);
+  cleaningRod.position.set(0, 0.005, -0.322);
   animRoot.add(cleaningRod);
 
-  // Quebra-chamas chanfrado na ponta do cano (Slant Muzzle Brake)
   const muzzleBrake = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.0085, 0.0085, 0.028, 12),
+    new THREE.CylinderGeometry(0.0084, 0.0084, 0.028, 12),
     darkSteelMat
   );
   muzzleBrake.rotation.x = Math.PI / 2;
-  muzzleBrake.position.set(0, 0.016, -0.455);
+  muzzleBrake.position.set(0, 0.016, -0.456);
   animRoot.add(muzzleBrake);
 
-  // --- MASSA DE MIRA FRONTAL CIRCULAR ABERTA ( | ) ALINHADA EM Y = 0.056 ---
+  const muzzleHole = new THREE.Mesh(
+    new THREE.CircleGeometry(0.0052, 10),
+    new THREE.MeshBasicMaterial({ color: 0x07080a })
+  );
+  muzzleHole.rotation.y = Math.PI;
+  muzzleHole.position.set(0, 0.016, -0.4705);
+  animRoot.add(muzzleHole);
+
+  // Massa de mira circular aberta ( | ) alinhada em y = 0.056
   const frontSightZ = -0.422;
   const frontSightTower = new THREE.Mesh(
-    new THREE.BoxGeometry(0.013, 0.032, 0.016),
+    new THREE.BoxGeometry(0.012, 0.032, 0.015),
     darkSteelMat
   );
   frontSightTower.position.set(0, 0.031, frontSightZ);
   animRoot.add(frontSightTower);
 
-  // Pino central da mira frontal (ponta exata em y = 0.056)
   const frontSightPin = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.0011, 0.0014, 0.014, 8),
+    new THREE.CylinderGeometry(0.0010, 0.0013, 0.014, 8),
     chromeBoltMat
   );
   frontSightPin.position.set(0, 0.051, frontSightZ);
   animRoot.add(frontSightPin);
 
-  // Abas protetoras curvas abertas no topo (Torus aberto para cima)
   const frontSightHood = new THREE.Mesh(
-    new THREE.TorusGeometry(0.0072, 0.0016, 8, 18, Math.PI * 1.45),
+    new THREE.TorusGeometry(0.0070, 0.0015, 8, 18, Math.PI * 1.45),
     darkSteelMat
   );
   frontSightHood.rotation.z = Math.PI * 0.775;
@@ -468,10 +484,10 @@ export function createAK47Viewmodel() {
   animRoot.add(frontSightHood);
 
   // ==========================================
-  // 6. CORONHA DE MADEIRA & EMPUNHADURA (PISTOL GRIP)
+  // 6. CORONHA DE MADEIRA & EMPUNHADURA
   // ==========================================
   const stockNeck = new THREE.Mesh(
-    new THREE.BoxGeometry(0.028, 0.036, 0.145),
+    new THREE.BoxGeometry(0.027, 0.036, 0.145),
     woodMat
   );
   stockNeck.position.set(0, 0.002, 0.232);
@@ -479,7 +495,7 @@ export function createAK47Viewmodel() {
   animRoot.add(stockNeck);
 
   const pistolGrip = new THREE.Mesh(
-    new THREE.BoxGeometry(0.028, 0.088, 0.042),
+    new THREE.BoxGeometry(0.027, 0.088, 0.040),
     bakeliteGripMat
   );
   pistolGrip.position.set(0, -0.044, 0.118);
@@ -487,67 +503,110 @@ export function createAK47Viewmodel() {
   animRoot.add(pistolGrip);
 
   const triggerGuard = new THREE.Mesh(
-    new THREE.BoxGeometry(0.014, 0.022, 0.048),
+    new THREE.BoxGeometry(0.013, 0.020, 0.046),
     darkSteelMat
   );
-  triggerGuard.position.set(0, -0.012, 0.072);
+  triggerGuard.position.set(0, -0.011, 0.072);
   animRoot.add(triggerGuard);
 
   // ==========================================
-  // 7. CARREGADOR CURVO DESTACÁVEL (30 BALAS + MUNIÇÃO 7.62MM DOURADA)
+  // 7. CARREGADOR CURVO CONTÍNUO (BANANA MAG REAL + BALAS 3D 7.62MM)
   // ==========================================
   const magGroup = new THREE.Group();
-  magGroup.name = 'AK47_Magazine';
-  // Pivô no encaixe frontal do receptáculo para simular o "rock-and-lock" real da AK!
-  magGroup.position.set(0, -0.004, -0.012);
+  magGroup.name = 'AK47_CurvedMagazine';
+  magGroup.position.set(0, 0.002, -0.012);
   animRoot.add(magGroup);
 
-  // Parte superior do carregador (com munições douradas visíveis quando desencaixado!)
-  const magTop = new THREE.Mesh(
-    new THREE.BoxGeometry(0.023, 0.068, 0.056),
-    magMat
-  );
-  magTop.position.set(0, -0.034, 0);
-  magTop.rotation.x = -0.16;
-  magGroup.add(magTop);
+  // Corpo único curvo em ExtrudeGeometry (zero degraus de caixas!)
+  const magShape = new THREE.Shape();
+  magShape.moveTo(-0.027, 0.012);
+  magShape.lineTo(0.027, 0.012);
+  // Curva frontal contínua
+  magShape.bezierCurveTo(0.032, -0.055, 0.048, -0.122, 0.074, -0.178);
+  // Base inferior
+  magShape.lineTo(0.024, -0.194);
+  // Curva traseira contínua
+  magShape.bezierCurveTo(0.002, -0.132, -0.016, -0.062, -0.027, 0.012);
+  magShape.closePath();
 
-  // Topo com cartuchos 7.62x39mm em latão (detalhe fiel ao 2º print de recarga)
-  const brassTop = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.021, 0.052),
-    brassMat
-  );
-  brassTop.rotation.x = -Math.PI / 2 - 0.16;
-  brassTop.position.set(0, 0.001, 0);
-  magGroup.add(brassTop);
+  const magThickness = 0.022;
+  const magGeo = new THREE.ExtrudeGeometry(magShape, {
+    depth: magThickness,
+    bevelEnabled: true,
+    bevelThickness: 0.0014,
+    bevelSize: 0.001,
+    bevelSegments: 2,
+    curveSegments: 18,
+    steps: 1,
+  });
+  magGeo.translate(0, 0, -magThickness * 0.5);
 
-  // Segmento médio curvo ("Banana Mag")
-  const magMid = new THREE.Mesh(
-    new THREE.BoxGeometry(0.023, 0.072, 0.056),
-    magMat
-  );
-  magMid.position.set(0, -0.098, -0.018);
-  magMid.rotation.x = -0.36;
-  magGroup.add(magMid);
+  const magBodyMesh = new THREE.Mesh(magGeo, magMat);
+  magBodyMesh.rotation.y = Math.PI / 2;
+  magGroup.add(magBodyMesh);
 
-  // Segmento inferior curvo + soleira
-  const magBottom = new THREE.Mesh(
-    new THREE.BoxGeometry(0.023, 0.068, 0.056),
-    magMat
-  );
-  magBottom.position.set(0, -0.156, -0.048);
-  magBottom.rotation.x = -0.54;
-  magGroup.add(magBottom);
+  // Painel estampado lateral em relevo (Stamped Waffle Ribbing)
+  const sideRibShape = new THREE.Shape();
+  sideRibShape.moveTo(-0.016, -0.018);
+  sideRibShape.lineTo(0.016, -0.018);
+  sideRibShape.bezierCurveTo(0.022, -0.068, 0.036, -0.118, 0.056, -0.162);
+  sideRibShape.lineTo(0.030, -0.170);
+  sideRibShape.bezierCurveTo(0.012, -0.122, -0.004, -0.070, -0.016, -0.018);
+  sideRibShape.closePath();
 
+  const sideRibGeo = new THREE.ExtrudeGeometry(sideRibShape, {
+    depth: 0.0252,
+    bevelEnabled: false,
+    curveSegments: 14,
+  });
+  sideRibGeo.translate(0, 0, -0.0126);
+  const sideRibMesh = new THREE.Mesh(sideRibGeo, darkSteelMat);
+  sideRibMesh.rotation.y = Math.PI / 2;
+  magGroup.add(sideRibMesh);
+
+  // Soleira metálica chanfrada no fundo do carregador
   const magFloorplate = new THREE.Mesh(
-    new THREE.BoxGeometry(0.026, 0.007, 0.060),
+    new THREE.BoxGeometry(0.026, 0.007, 0.056),
     darkSteelMat
   );
-  magFloorplate.position.set(0, -0.186, -0.066);
-  magFloorplate.rotation.x = -0.54;
+  magFloorplate.position.set(0, -0.187, -0.049);
+  magFloorplate.rotation.x = -0.31;
   magGroup.add(magFloorplate);
 
+  // Trava traseira de engate do carregador (Magazine Catch Lug)
+  const rearLug = new THREE.Mesh(
+    new THREE.BoxGeometry(0.014, 0.008, 0.010),
+    darkSteelMat
+  );
+  rearLug.position.set(0, -0.014, 0.026);
+  magGroup.add(rearLug);
+
+  // 2 Cartuchos 3D 7.62x39mm (estojo de latão + ogiva de cobre) visíveis no topo do pente!
+  [-0.0045, 0.0045].forEach((cx, idx) => {
+    const roundGroup = new THREE.Group();
+    roundGroup.position.set(cx, 0.012 - idx * 0.0018, 0.002);
+
+    const casing = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.0038, 0.0042, 0.034, 10),
+      brassCaseMat
+    );
+    casing.rotation.x = Math.PI / 2;
+    casing.position.z = 0.006;
+    roundGroup.add(casing);
+
+    const bulletTip = new THREE.Mesh(
+      new THREE.ConeGeometry(0.0036, 0.016, 10),
+      copperTipMat
+    );
+    bulletTip.rotation.x = -Math.PI / 2;
+    bulletTip.position.z = -0.019;
+    roundGroup.add(bulletTip);
+
+    magGroup.add(roundGroup);
+  });
+
   // ==========================================
-  // 8. CLARÃO DE DISPARO (MUZZLE FLASH INTEGRADO)
+  // 8. CLARÃO DE DISPARO (MUZZLE FLASH)
   // ==========================================
   const muzzleFlashGroup = new THREE.Group();
   muzzleFlashGroup.position.set(0, 0.016, -0.478);
@@ -571,30 +630,34 @@ export function createAK47Viewmodel() {
   }
 
   // ==========================================
-  // 9. SISTEMA COMPLETO DE ANIMAÇÕES (SAQUE, RECARGA, TIRO E MIRA)
+  // 9. ANIMAÇÕES COMPLETAS (SAQUE, RECARGA, TIRO & PUXADA DO FERROLHO NA DIREITA)
   // ==========================================
+  const _tmpVec = new THREE.Vector3();
   const state = {
     boltOffset: 0,
     flashTimer: 0,
-    // Saque (Equip)
     isEquipping: false,
     equipTime: 0,
-    equipDuration: 0.78,
-    // Recarga (Reload)
+    equipDuration: 0.82,
     isReloading: false,
     reloadTime: 0,
-    reloadDuration: 2.15,
+    reloadDuration: 2.20,
     onReloadComplete: null,
     reloadAmmoApplied: false,
-    // Poses calculadas
-    animPos: new THREE.Vector3(),
-    animRot: new THREE.Vector3(),
     leftHandAnchor: new THREE.Vector3(-0.022, -0.004, -0.165),
   };
 
   /**
-   * Inicia animação completa de saque (levanta a AK e puxa o ferrolho)
+   * Converte uma coordenada local de animRoot (ex: alavanca do ferrolho na direita +X)
+   * para o espaço do weaponHolder, garantindo que a mão sempre encoste na peça real
    */
+  function syncHandToAnimRootPoint(lx, ly, lz) {
+    _tmpVec.set(lx, ly, lz);
+    _tmpVec.applyEuler(animRoot.rotation);
+    _tmpVec.add(animRoot.position);
+    state.leftHandAnchor.copy(_tmpVec);
+  }
+
   gun.triggerEquip = function () {
     state.isReloading = false;
     state.isEquipping = true;
@@ -602,9 +665,6 @@ export function createAK47Viewmodel() {
     playAK47EquipSound();
   };
 
-  /**
-   * Inicia animação completa de recarga (tira carregador, encaixa novo com balas douradas e puxa ferrolho)
-   */
   gun.triggerReload = function (onCompleteCallback) {
     if (state.isReloading) return;
     state.isEquipping = false;
@@ -615,9 +675,6 @@ export function createAK47Viewmodel() {
     playAK47ReloadSound();
   };
 
-  /**
-   * Dispara recuo mecânico do ferrolho e clarão na ponta do cano
-   */
   gun.triggerFire = function () {
     state.boltOffset = 0.054;
     state.flashTimer = 0.045;
@@ -625,26 +682,18 @@ export function createAK47Viewmodel() {
     muzzleFlashGroup.rotation.z = Math.random() * Math.PI * 2;
   };
 
-  /**
-   * Retorna a âncora atual da mão esquerda (segue o guarda-mão, o carregador na recarga ou o ferrolho)
-   */
   gun.getLeftHandOffset = function () {
     return state.leftHandAnchor;
   };
 
-  /**
-   * Atualiza todas as animações quadro a quadro
-   */
   gun.updateAnimation = function (dt, isAiming = false) {
     const clampedDt = Math.min(dt, 0.05);
 
-    // 1. Clarão de disparo
     if (state.flashTimer > 0) {
       state.flashTimer -= clampedDt;
       if (state.flashTimer <= 0) muzzleFlashGroup.visible = false;
     }
 
-    // Valores padrão (repouso / mira)
     let targetPosX = 0;
     let targetPosY = 0;
     let targetPosZ = 0;
@@ -652,121 +701,120 @@ export function createAK47Viewmodel() {
     let targetRotY = 0;
     let targetRotZ = 0;
     let targetBolt = 0;
+    let customHandMode = null; // 'BOLT_RIGHT' | 'MAGAZINE' | null
 
-    // Pega padrão da mão esquerda no guarda-mão de madeira
-    state.leftHandAnchor.set(-0.022, -0.004, -0.165);
-
-    // 2. ANIMAÇÃO DE SAQUE / PUXAR A ARMA (0.0s -> 0.78s)
+    // 1. ANIMAÇÃO DE SAQUE: tomba o lado DIREITO (+X) para cima e puxa o ferrolho da direita
     if (state.isEquipping) {
       state.equipTime += clampedDt;
       const t = Math.min(1, state.equipTime / state.equipDuration);
 
-      if (t < 0.32) {
-        // Sobe de baixo para a pose diagonal (estilo print 3)
-        const k = t / 0.32;
+      if (t < 0.30) {
+        const k = t / 0.30;
         const ease = 1 - Math.pow(1 - k, 3);
-        targetPosY = THREE.MathUtils.lerp(-0.15, 0.015, ease);
-        targetPosX = THREE.MathUtils.lerp(0.05, -0.02, ease);
-        targetRotX = THREE.MathUtils.lerp(-0.55, 0.28, ease);
-        targetRotY = THREE.MathUtils.lerp(-0.35, 0.22, ease);
-        targetRotZ = THREE.MathUtils.lerp(-0.45, -0.35, ease);
+        targetPosY = THREE.MathUtils.lerp(-0.15, 0.018, ease);
+        targetPosX = THREE.MathUtils.lerp(0.05, -0.025, ease);
+        targetRotX = THREE.MathUtils.lerp(-0.50, 0.24, ease);
+        targetRotY = THREE.MathUtils.lerp(-0.30, 0.24, ease);
+        // RotZ POSITIVO gira o lado direito (+X, onde está o ferrolho) para cima!
+        targetRotZ = THREE.MathUtils.lerp(-0.30, 0.72, ease);
       } else if (t < 0.72) {
-        // Mão esquerda puxa o ferrolho e solta
-        const k = (t - 0.32) / 0.40;
+        const k = (t - 0.30) / 0.42;
         const pull = Math.sin(k * Math.PI);
-        targetPosY = 0.015;
-        targetPosX = -0.02;
-        targetRotX = 0.28;
-        targetRotY = 0.22;
-        targetRotZ = -0.35;
+        targetPosY = 0.018;
+        targetPosX = -0.025;
+        targetRotX = 0.24;
+        targetRotY = 0.24;
+        targetRotZ = 0.72; // Lado direito exposto para cima
         targetBolt = pull * 0.054;
-        state.leftHandAnchor.set(0.026, 0.024, -0.012 + targetBolt);
+        customHandMode = 'BOLT_RIGHT';
       } else {
-        // Assenta suavemente na posição de tiro
         const k = (t - 0.72) / 0.28;
         const ease = k * k * (3 - 2 * k);
-        targetPosY = THREE.MathUtils.lerp(0.015, 0, ease);
-        targetPosX = THREE.MathUtils.lerp(-0.02, 0, ease);
-        targetRotX = THREE.MathUtils.lerp(0.28, 0, ease);
-        targetRotY = THREE.MathUtils.lerp(0.22, 0, ease);
-        targetRotZ = THREE.MathUtils.lerp(-0.35, 0, ease);
+        targetPosY = THREE.MathUtils.lerp(0.018, 0, ease);
+        targetPosX = THREE.MathUtils.lerp(-0.025, 0, ease);
+        targetRotX = THREE.MathUtils.lerp(0.24, 0, ease);
+        targetRotY = THREE.MathUtils.lerp(0.24, 0, ease);
+        targetRotZ = THREE.MathUtils.lerp(0.72, 0, ease);
       }
 
-      if (t >= 1) {
-        state.isEquipping = false;
-      }
+      if (t >= 1) state.isEquipping = false;
     }
 
-    // 3. ANIMAÇÃO DE RECARGA COMPLETA (0.0s -> 2.15s)
+    // 2. ANIMAÇÃO DE RECARGA COMPLETA
     if (state.isReloading) {
       state.reloadTime += clampedDt;
       const t = Math.min(1, state.reloadTime / state.reloadDuration);
 
-      // Inclina a AK para a direita/cima exibindo o carregador (estilo print 2)
-      const tiltBlend =
-        t < 0.16 ? t / 0.16 : t > 0.86 ? (1 - t) / 0.14 : 1.0;
-      const smoothTilt = tiltBlend * tiltBlend * (3 - 2 * tiltBlend);
+      if (t < 0.64) {
+        // Fase A: Inclina para exibir o carregador curvo sendo trocado
+        const tilt = t < 0.14 ? t / 0.14 : 1.0;
+        const ease = tilt * tilt * (3 - 2 * tilt);
+        targetPosX = 0.035 * ease;
+        targetPosY = 0.024 * ease;
+        targetPosZ = -0.022 * ease;
+        targetRotX = 0.44 * ease;
+        targetRotY = -0.28 * ease;
+        targetRotZ = -0.38 * ease;
+        customHandMode = 'MAGAZINE';
+      } else if (t < 0.88) {
+        // Fase B: Gira a arma para o lado DIREITO (+X) ficar para cima e puxa o ferrolho da direita!
+        const blend = Math.min(1, (t - 0.64) / 0.10);
+        const s = blend * blend * (3 - 2 * blend);
+        targetPosX = THREE.MathUtils.lerp(0.035, -0.028, s);
+        targetPosY = THREE.MathUtils.lerp(0.024, 0.020, s);
+        targetPosZ = THREE.MathUtils.lerp(-0.022, -0.010, s);
+        targetRotX = THREE.MathUtils.lerp(0.44, 0.22, s);
+        targetRotY = THREE.MathUtils.lerp(-0.28, 0.25, s);
+        targetRotZ = THREE.MathUtils.lerp(-0.38, 0.74, s); // Lado direito (+X) gira para cima!
 
-      targetPosX = 0.045 * smoothTilt;
-      targetPosY = 0.025 * smoothTilt;
-      targetPosZ = -0.025 * smoothTilt;
-      targetRotX = 0.48 * smoothTilt;
-      targetRotY = -0.34 * smoothTilt;
-      targetRotZ = -0.46 * smoothTilt;
+        const rackT = (t - 0.64) / 0.24;
+        targetBolt = Math.sin(rackT * Math.PI) * 0.054;
+        customHandMode = 'BOLT_RIGHT';
+      } else {
+        // Fase C: Retorna suavemente à posição de combate
+        const k = (t - 0.88) / 0.12;
+        const ease = k * k * (3 - 2 * k);
+        targetPosX = THREE.MathUtils.lerp(-0.028, 0, ease);
+        targetPosY = THREE.MathUtils.lerp(0.020, 0, ease);
+        targetPosZ = THREE.MathUtils.lerp(-0.010, 0, ease);
+        targetRotX = THREE.MathUtils.lerp(0.22, 0, ease);
+        targetRotY = THREE.MathUtils.lerp(0.25, 0, ease);
+        targetRotZ = THREE.MathUtils.lerp(0.74, 0, ease);
+      }
 
-      // Etapas do carregador + mão esquerda
-      if (t >= 0.15 && t < 0.42) {
-        // Desencaixa e baixa o carregador vazio (rock-and-lock)
-        const k = (t - 0.15) / 0.27;
-        magGroup.rotation.x = -0.45 * k;
-        magGroup.position.y = -0.004 - 0.24 * (k * k);
-        magGroup.position.z = -0.012 - 0.05 * k;
-        state.leftHandAnchor.set(-0.022, magGroup.position.y - 0.08, magGroup.position.z - 0.02);
-      } else if (t >= 0.42 && t < 0.68) {
-        // Traz o carregador novo com as balas 7.62mm douradas à mostra e encaixa!
-        const k = (t - 0.42) / 0.26;
+      // Movimento do carregador curvo (Rock-and-Lock)
+      if (t >= 0.14 && t < 0.40) {
+        const k = (t - 0.14) / 0.26;
+        magGroup.rotation.x = -0.48 * k;
+        magGroup.position.y = 0.002 - 0.25 * (k * k);
+        magGroup.position.z = -0.012 - 0.055 * k;
+      } else if (t >= 0.40 && t < 0.64) {
+        const k = (t - 0.40) / 0.24;
         const ease = 1 - Math.pow(1 - k, 2.5);
-        magGroup.rotation.x = -0.45 * (1 - ease);
-        magGroup.position.y = THREE.MathUtils.lerp(-0.244, -0.004, ease);
-        magGroup.position.z = THREE.MathUtils.lerp(-0.062, -0.012, ease);
-        state.leftHandAnchor.set(-0.022, magGroup.position.y - 0.08, magGroup.position.z - 0.02);
-      } else if (t >= 0.68 && t < 0.88) {
-        // Carregador travado; mão esquerda puxa o ferrolho para carregar a câmara
+        magGroup.rotation.x = -0.48 * (1 - ease);
+        magGroup.position.y = THREE.MathUtils.lerp(-0.248, 0.002, ease);
+        magGroup.position.z = THREE.MathUtils.lerp(-0.067, -0.012, ease);
+      } else {
         magGroup.rotation.x = 0;
-        magGroup.position.set(0, -0.004, -0.012);
-
-        if (!state.reloadAmmoApplied) {
+        magGroup.position.set(0, 0.002, -0.012);
+        if (t >= 0.64 && !state.reloadAmmoApplied) {
           state.reloadAmmoApplied = true;
           if (state.onReloadComplete) state.onReloadComplete();
         }
-
-        const k = (t - 0.68) / 0.20;
-        const rack = Math.sin(k * Math.PI);
-        targetBolt = rack * 0.054;
-        state.leftHandAnchor.set(0.026, 0.024, -0.012 + targetBolt);
-      } else {
-        magGroup.rotation.x = 0;
-        magGroup.position.set(0, -0.004, -0.012);
       }
 
       if (t >= 1) {
         state.isReloading = false;
         magGroup.rotation.x = 0;
-        magGroup.position.set(0, -0.004, -0.012);
+        magGroup.position.set(0, 0.002, -0.012);
       }
     }
 
-    // Se estiver mirando (ADS) fora da recarga, reduz oscilações extras
     if (isAiming && !state.isReloading && !state.isEquipping) {
-      targetPosX = 0;
-      targetPosY = 0;
-      targetPosZ = 0;
-      targetRotX = 0;
-      targetRotY = 0;
-      targetRotZ = 0;
+      targetPosX = targetPosY = targetPosZ = 0;
+      targetRotX = targetRotY = targetRotZ = 0;
     }
 
-    // Suavização da pose animada
     const lerpSpeed = state.isReloading || state.isEquipping ? 18 : 14;
     animRoot.position.x = THREE.MathUtils.lerp(animRoot.position.x, targetPosX, clampedDt * lerpSpeed);
     animRoot.position.y = THREE.MathUtils.lerp(animRoot.position.y, targetPosY, clampedDt * lerpSpeed);
@@ -776,17 +824,23 @@ export function createAK47Viewmodel() {
     animRoot.rotation.y = THREE.MathUtils.lerp(animRoot.rotation.y, targetRotY, clampedDt * lerpSpeed);
     animRoot.rotation.z = THREE.MathUtils.lerp(animRoot.rotation.z, targetRotZ, clampedDt * lerpSpeed);
 
-    // 4. Retorno rápido do ferrolho (Blowback do tiro + saque/recarga)
     state.boltOffset = THREE.MathUtils.lerp(state.boltOffset, targetBolt, Math.min(1, clampedDt * 34));
     boltGroup.position.z = 0.008 + state.boltOffset;
+
+    // Atualiza âncora da mão esquerda diretamente sobre a peça animada
+    if (customHandMode === 'BOLT_RIGHT') {
+      // Encaixa exatamente na manopla do ferrolho no lado DIREITO (+X = 0.034)
+      syncHandToAnimRootPoint(0.034, 0.028, -0.012 + state.boltOffset);
+    } else if (customHandMode === 'MAGAZINE') {
+      syncHandToAnimRootPoint(-0.018, magGroup.position.y - 0.11, magGroup.position.z - 0.025);
+    } else {
+      syncHandToAnimRootPoint(-0.020, -0.004, -0.165);
+    }
   };
 
   return gun;
 }
 
-/**
- * Configuração de combate e câmeras da AK-47 (Hip-Fire e ADS idênticos aos prints)
- */
 export const AK47_CONFIG = {
   name: 'AK-47',
   category: 'ASSAULT_RIFLE',
@@ -794,37 +848,29 @@ export const AK47_CONFIG = {
   automatic: true,
   damage: 42,
   headshotMultiplier: 2.3,
-  fireRateMs: 100, // 600 RPM clássico da AK-47
+  fireRateMs: 100,
   magSize: 30,
   reserveAmmo: 180,
-  reloadTimeMs: 2150,
+  reloadTimeMs: 2200,
 
-  // 1. Perspectiva Hip-Fire (exibe dust cover nervurado, alça de mira e guarda-mão de madeira)
   hipPosition: new THREE.Vector3(0.112, -0.092, -0.215),
   hipRotation: new THREE.Euler(0.025, 0.055, 0.14),
 
-  // 2. Perspectiva ADS (idêntica ao print 5: alinha entalhe traseiro e massa frontal ( | ) em y = 0.056)
   adsPosition: new THREE.Vector3(0.0, -0.0562, -0.172),
   adsRotation: new THREE.Euler(0.0, 0.0, 0.0),
 
-  // 3. Inspeção (exibe lateral rebitada e madeira laminada)
   inspectPosition: new THREE.Vector3(0.04, -0.04, -0.24),
   inspectRotation: new THREE.Euler(0.32, 0.56, 0.72),
 
-  // Âncoras padrão das mãos
-  leftHandOffset: new THREE.Vector3(-0.022, -0.004, -0.165),
+  leftHandOffset: new THREE.Vector3(-0.020, -0.004, -0.165),
   rightHandOffset: new THREE.Vector3(0.012, -0.044, 0.118),
 };
 
-/**
- * Áudio sintetizado pesado de disparo 7.62x39mm + golpe metálico do ferrolho
- */
 export function playAK47Shot() {
   const ctx = akAudio();
   if (!ctx) return;
   const now = ctx.currentTime;
 
-  // Impacto grave 7.62mm
   const osc = ctx.createOscillator();
   const oscGain = ctx.createGain();
   osc.type = 'sawtooth';
@@ -839,7 +885,6 @@ export function playAK47Shot() {
   osc.start(now);
   osc.stop(now + 0.12);
 
-  // Estalo seco da pólvora
   const bufSize = Math.floor(ctx.sampleRate * 0.12);
   const buffer = ctx.createBuffer(1, bufSize, ctx.sampleRate);
   const data = buffer.getChannelData(0);
@@ -865,9 +910,6 @@ export function playAK47Shot() {
   noise.start(now);
 }
 
-/**
- * Áudio sincronizado do saque (puxada metálica do ferrolho da AK)
- */
 export function playAK47EquipSound() {
   const ctx = akAudio();
   if (!ctx) return;
@@ -888,19 +930,16 @@ export function playAK47EquipSound() {
   });
 }
 
-/**
- * Áudio sincronizado da recarga (tira pente -> encaixa pente -> puxa ferrolho)
- */
 export function playAK47ReloadSound() {
   const ctx = akAudio();
   if (!ctx) return;
   const now = ctx.currentTime;
 
   const cues = [
-    { t: 0.35, f1: 620, f2: 190 },  // Destrava carregador vazio
-    { t: 1.38, f1: 920, f2: 280 },  // Encaixa carregador novo (click metálico)
-    { t: 1.62, f1: 820, f2: 250 },  // Puxa ferrolho para trás
-    { t: 1.78, f1: 1120, f2: 310 }, // Solta ferrolho para frente
+    { t: 0.35, f1: 620, f2: 190 },
+    { t: 1.38, f1: 920, f2: 280 },
+    { t: 1.62, f1: 820, f2: 250 },
+    { t: 1.78, f1: 1120, f2: 310 },
   ];
 
   cues.forEach((c) => {

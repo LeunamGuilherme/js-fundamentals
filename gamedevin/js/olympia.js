@@ -558,11 +558,11 @@ export function createOlympiaViewmodel() {
 
   const spentShell1 = create12GaugeShellMesh();
   spentShell1.visible = false;
-  barrelPivotGroup.add(spentShell1);
+  gun.add(spentShell1);
 
   const spentShell2 = create12GaugeShellMesh();
   spentShell2.visible = false;
-  barrelPivotGroup.add(spentShell2);
+  gun.add(spentShell2);
 
   // =========================================================
   // 6. MUZZLE FLASH DUPLO (Calibre 12)
@@ -608,6 +608,11 @@ export function createOlympiaViewmodel() {
     reloadAmmoApplied: false,
     onReloadComplete: null,
 
+    eject1Origin: new THREE.Vector3(),
+    eject2Origin: new THREE.Vector3(),
+    eject1Ready: false,
+    eject2Ready: false,
+
     leftHandAnchor: new THREE.Vector3(-0.016, -0.010, -0.195),
   };
 
@@ -645,6 +650,8 @@ export function createOlympiaViewmodel() {
     state.isReloading = true;
     state.reloadTime = 0;
     state.reloadAmmoApplied = false;
+    state.eject1Ready = false;
+    state.eject2Ready = false;
     state.onReloadComplete = onCompleteCallback || null;
     playOlympiaReloadSound();
   };
@@ -776,17 +783,46 @@ export function createOlympiaViewmodel() {
         targetBarrelAngle = THREE.MathUtils.lerp(-0.60, 0, Math.min(1, k * 1.4));
       }
 
-      // Ejeção dos 2 estojos vazios (t: 0.14 -> 0.34)
-      if (t >= 0.14 && t < 0.34) {
-        const ej = (t - 0.14) / 0.20;
+      // Ejeção dos 2 estojos vazios — arco em world-space (independe do pivot do cano)
+      if (t >= 0.15 && t < 0.46) {
+        const dt1 = (t - 0.15) * state.reloadDuration;
+        if (!state.eject1Ready) {
+          barrelPivotGroup.updateWorldMatrix(true, false);
+          _tmpVec.set(0.010, topBarrelY, 0.004);
+          barrelPivotGroup.localToWorld(_tmpVec);
+          gun.worldToLocal(_tmpVec);
+          state.eject1Origin.copy(_tmpVec);
+          state.eject1Ready = true;
+        }
         spentShell1.visible = true;
-        spentShell2.visible = true;
-        spentShell1.position.set(-0.008 * ej, topBarrelY + 0.045 * ej - 0.06 * ej * ej, 0.015 + 0.14 * ej);
-        spentShell2.position.set(-0.014 * ej, botBarrelY + 0.035 * ej - 0.06 * ej * ej, 0.015 + 0.12 * ej);
-        spentShell1.rotation.set(ej * 5.2, ej * 2.1, ej * 3.4);
-        spentShell2.rotation.set(ej * 4.6, -ej * 1.8, ej * 2.9);
+        spentShell1.position.set(
+          state.eject1Origin.x + 0.44 * dt1,
+          state.eject1Origin.y + 0.25 * dt1 - 1.15 * dt1 * dt1,
+          state.eject1Origin.z + 0.07 * dt1
+        );
+        spentShell1.rotation.set(dt1 * 11.0, dt1 * 5.5, -dt1 * 9.0);
       } else {
         spentShell1.visible = false;
+      }
+
+      if (t >= 0.18 && t < 0.49) {
+        const dt2 = (t - 0.18) * state.reloadDuration;
+        if (!state.eject2Ready) {
+          barrelPivotGroup.updateWorldMatrix(true, false);
+          _tmpVec.set(0.010, botBarrelY, 0.004);
+          barrelPivotGroup.localToWorld(_tmpVec);
+          gun.worldToLocal(_tmpVec);
+          state.eject2Origin.copy(_tmpVec);
+          state.eject2Ready = true;
+        }
+        spentShell2.visible = true;
+        spentShell2.position.set(
+          state.eject2Origin.x + 0.38 * dt2,
+          state.eject2Origin.y + 0.20 * dt2 - 1.15 * dt2 * dt2,
+          state.eject2Origin.z + 0.05 * dt2
+        );
+        spentShell2.rotation.set(dt2 * 9.5, -dt2 * 4.8, -dt2 * 8.2);
+      } else {
         spentShell2.visible = false;
       }
 
@@ -897,8 +933,8 @@ export const OLYMPIA_CONFIG = {
   reserveAmmo: 38,
   reloadTimeMs: 2350,
 
-  hipPosition: new THREE.Vector3(0.118, -0.098, -0.235),
-  hipRotation: new THREE.Euler(0.020, 0.050, 0.11),
+  hipPosition: new THREE.Vector3(0.128, -0.128, -0.228),
+  hipRotation: new THREE.Euler(0.004, 0.048, 0.09),
 
   adsPosition: new THREE.Vector3(0.0, -0.0565, -0.255),
   adsRotation: new THREE.Euler(0.0, 0.0, 0.0),

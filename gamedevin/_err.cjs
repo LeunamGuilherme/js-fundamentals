@@ -35,6 +35,8 @@ async function main() {
   await send('Runtime.enable');
   await send('Log.enable');
   await send('Page.enable');
+  await send('Network.enable');
+  await send('Network.setCacheDisabled', { cacheDisabled: true });
   await send('Page.navigate', { url });
   await sleep(wait);
   console.log(errors.length ? errors.join('\n---\n') : 'NO ERRORS');

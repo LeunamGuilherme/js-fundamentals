@@ -21,6 +21,13 @@ export const hud = {
     if (text) { p.textContent = text; p.style.display = 'block'; }
     else p.style.display = 'none';
   },
+  allyDown(secs) {
+    const d = $('allydown');
+    if (!d) return;
+    if (secs == null) { d.style.display = 'none'; return; }
+    d.style.display = 'block';
+    d.textContent = `✚ ALIADO CAÍDO — ${secs}s`;
+  },
   hitmarker(kill) {
     const h = $('hitmarker');
     h.classList.toggle('kill', !!kill);

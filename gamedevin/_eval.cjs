@@ -37,6 +37,8 @@ async function main() {
     const m = JSON.parse(e.data);
     if (m.id && pending.has(m.id)) { pending.get(m.id)(m.result); pending.delete(m.id); }
   };
+  await send('Network.enable');
+  await send('Network.setCacheDisabled', { cacheDisabled: true });
   await send('Page.navigate', { url });
   await sleep(wait);
   const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true });

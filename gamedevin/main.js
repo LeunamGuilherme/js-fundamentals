@@ -348,7 +348,7 @@ document.addEventListener('pointerlockchange', () => {
 });
 
 // compra com F (tap = arma/perk, segurar = munição)
-let fHoldT = -1, fUsed = false, reviveNear = false;
+let fHoldT = -1, fUsed = false, reviveNear = false, lastAllySec = -1;
 addEventListener('keydown', e => { if (e.code === 'KeyF' && fHoldT < 0) { fHoldT = 0; fUsed = false; } });
 addEventListener('keyup', e => { if (e.code === 'KeyF') { if (!fUsed && fHoldT >= 0 && fHoldT < 0.55 && !reviveNear) tryBuy(false); fHoldT = -1; } });
 
@@ -732,7 +732,7 @@ function loop() {
       if (!alive) zombies.splice(i, 1);
     }
     toxicGas.update(dt, player.pos, hurtPlayer);
-    if (bot) {
+    if (bot && bot.status !== 'DEAD') {
       bot.update(dt, {
         playerPos: player.pos, playerYaw: player.yaw,
         playerDowned: player.status === 'DOWNED',
@@ -742,6 +742,14 @@ function loop() {
       });
       if (bot.status === 'ALIVE') toxicGas.update(dt, bot.root.position, d => bot.takeDamage(d, onBotDowned));
     }
+
+    // bleedout do aliado + ícone de revive com countdown
+    if (bot && bot.status === 'DOWNED') {
+      bot.bleedT -= dt;
+      if (bot.bleedT <= 0) { bot.die(); hud.announce('ALIADO MORTO', 2200); }
+    }
+    const allySec = bot && bot.status === 'DOWNED' ? Math.max(0, Math.ceil(bot.bleedT)) : -1;
+    if (allySec !== lastAllySec) { lastAllySec = allySec; hud.allyDown(allySec >= 0 ? allySec : null); }
 
     // sangramento do DOWNED + fim de jogo (squad wipe ou bleedout)
     if (player.status === 'DOWNED') {

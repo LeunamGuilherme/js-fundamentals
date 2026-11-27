@@ -37,6 +37,8 @@ async function main() {
     await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: 640, y: 360, button: btn, clickCount: 1 });
   };
   await send('Runtime.enable'); await send('Log.enable'); await send('Page.enable');
+  await send('Network.enable');
+  await send('Network.setCacheDisabled', { cacheDisabled: true });
   await send('Page.navigate', { url });
   await sleep(3500);
   // falsifica pointer lock pra destravar handlers de mouse

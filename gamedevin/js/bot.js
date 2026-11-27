@@ -25,6 +25,25 @@ export class Bot {
     this.beingRevivedT = 0;
     this.reviving = false;
     this.moveSpd = 0;
+    this.bleedT = 0;
+
+    const mc = document.createElement('canvas');
+    mc.width = mc.height = 64;
+    const mx = mc.getContext('2d');
+    mx.fillStyle = 'rgba(14,42,14,0.9)';
+    mx.beginPath(); mx.arc(32, 32, 28, 0, Math.PI * 2); mx.fill();
+    mx.strokeStyle = '#7dff3b'; mx.lineWidth = 4;
+    mx.beginPath(); mx.arc(32, 32, 26, 0, Math.PI * 2); mx.stroke();
+    mx.fillStyle = '#e8ffe0';
+    mx.fillRect(27, 14, 10, 36); mx.fillRect(14, 27, 36, 10);
+    this.marker = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: new THREE.CanvasTexture(mc), depthTest: false, transparent: true,
+    }));
+    this.marker.scale.setScalar(0.55);
+    this.marker.position.y = 1.9;
+    this.marker.renderOrder = 99;
+    this.marker.visible = false;
+    this.root.add(this.marker);
 
     this.tracers = [];
     const tGeo = new THREE.BoxGeometry(0.018, 0.018, 1);
@@ -43,8 +62,10 @@ export class Bot {
       this.hp = 0;
       this.status = 'DOWNED';
       this.op.state = 'DOWNED';
+      this.bleedT = 28;
       this.reviveT = 0;
       this.beingRevivedT = 0;
+      this.marker.visible = true;
       if (onDowned) onDowned();
     }
   }
@@ -55,6 +76,14 @@ export class Bot {
     this.hp = this.maxHp;
     this.reviveT = 0;
     this.beingRevivedT = 0;
+    this.marker.visible = false;
+  }
+
+  die() {
+    this.status = 'DEAD';
+    this.marker.visible = false;
+    this.scene.remove(this.root);
+    for (const tr of this.tracers) { tr.m.visible = false; this.scene.remove(tr.m); }
   }
 
   _losClear(from, to) {
@@ -100,6 +129,18 @@ export class Bot {
     }
     this.map.resolveCollisions(bp, 0.38);
     return d;
+  }
+
+  _nearestThreat(zombies) {
+    const bp = this.root.position;
+    let best = null, bd = Infinity;
+    for (const z of zombies) {
+      if (z.dead || !z.hasEnteredArena) continue;
+      const zp = z.root.position;
+      const d2 = (zp.x - bp.x) ** 2 + (zp.z - bp.z) ** 2;
+      if (d2 < bd) { bd = d2; best = z; }
+    }
+    return best;
   }
 
   _acquireTarget(zombies) {
@@ -152,12 +193,16 @@ export class Bot {
     }
 
     if (this.status !== 'ALIVE') {
+      if (this.status === 'DOWNED') {
+        const t = performance.now();
+        this.marker.position.y = 1.9 + Math.sin(t / 220) * 0.08;
+        this.marker.scale.setScalar(0.55 + Math.sin(t / 150) * 0.07);
+      }
       this.op.updateAnimation(dt, 0);
       return;
     }
 
     const bp = this.root.position;
-    const distP = bp.distanceTo(ctx.playerPos);
     this.reviving = false;
 
     for (const c of ctx.gasClouds || []) {
@@ -184,17 +229,22 @@ export class Bot {
       this._combat(dt, ctx);
     } else {
       this.reviveT = 0;
-      if (distP > 3.0) this._navigate(dt, ctx.playerPos, distP > 7 ? 7.2 : this.speed);
-      else this.moveSpd = 0;
+      const threat = this._nearestThreat(ctx.zombies);
+      if (threat) {
+        const zp = threat.root.position;
+        const d = Math.hypot(zp.x - bp.x, zp.z - bp.z);
+        if (d < 4.5) {
+          const fx = (bp.x - zp.x) / d, fz = (bp.z - zp.z) / d;
+          this._navigate(dt, _aim.set(bp.x + fx * 5, 0, bp.z + fz * 5), 6.2);
+        } else if (d > 9.5) {
+          this._navigate(dt, zp, this.speed);
+        } else {
+          this.moveSpd = 0;
+        }
+      } else {
+        this.moveSpd = 0;
+      }
       this._combat(dt, ctx);
-    }
-
-    if (distP > 24) {
-      bp.set(
-        ctx.playerPos.x + Math.sin(ctx.playerYaw) * 2.2, 0,
-        ctx.playerPos.z + Math.cos(ctx.playerYaw) * 2.2
-      );
-      this.map.resolveCollisions(bp, 0.38);
     }
 
     bp.y = 0;

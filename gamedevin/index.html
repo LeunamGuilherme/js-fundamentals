@@ -32,6 +32,12 @@
   #perks { position: absolute; left: 26px; bottom: 76px; display: flex; gap: 8px; }
   .perk { width: 34px; height: 34px; border-radius: 4px; display: flex; align-items: center; justify-content: center;
           font-size: 18px; background: rgba(0,0,0,.5); border: 1px solid rgba(255,255,255,.25); }
+  #allydown {
+    position: absolute; left: 50%; top: 13%; transform: translateX(-50%);
+    color: #fff; font-size: 18px; font-weight: 700; text-shadow: 0 1px 4px #000;
+    background: rgba(20,60,20,.55); border: 1px solid rgba(125,255,59,.45);
+    padding: 6px 14px; border-radius: 4px; display: none; white-space: pre;
+  }
   #prompt {
     position: absolute; left: 50%; top: 58%; transform: translateX(-50%);
     color: #fff; font-size: 16px; text-shadow: 0 1px 4px #000; background: rgba(0,0,0,.45);
@@ -79,6 +85,7 @@
   <div id="crosshair"></div>
   <div id="hitmarker"></div>
   <div id="announce"></div>
+  <div id="allydown"></div>
   <div id="prompt"></div>
   <div id="bottomleft">
     <div id="points">500</div>

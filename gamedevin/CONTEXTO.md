@@ -62,18 +62,21 @@ Regra do projeto: arma nova implementada vira a arma inicial (facilita testar).
 7. Bot aliado v1 (js/bot.js): companheiro determinístico — segue/atira/revive;
    squad-targeting nos zumbis; DOWNED/bleedout/revive 3.5s nos dois sentidos.
 
-## Bot aliado (IMPLEMENTADO v1 — determinístico, sem ML)
+## Bot aliado (IMPLEMENTADO v2 — determinístico, sem ML)
 - `js/bot.js` (`Bot`) + `js/bot_operator.js` (`createColdWarOperatorMesh`, spec V2).
-- Spawnado por padrão ao lado do player (`?nobot` desliga). Segue o player (>3m anda,
-  >7m corre, >24m teleporta atrás), navega zonas via `_getNextZoneWaypoint` +
-  `resolveCollisions`, evita nuvens de gás tóxico.
+- Spawnado por padrão (`?nobot` desliga). **Free-roam**: NÃO segue o player —
+  kita ameaças (recua <4.5m, avança >9.5m, segura no meio) + navega zonas
+  (`_getNextZoneWaypoint` + `resolveCollisions`) + foge de gás. Só vai ao player
+  quando ele tá DOWNED (missão de revive).
 - Combate: alvo = zumbi `hasEnteredArena` mais próximo (<18m) com LOS limpa
   (slab-test 2D vs `map.colliders`); atira 26dmg a cada 0.34s com tracer+`playAK47Shot`;
   kill do bot dá +50 pts.
-- Squad: zumbis e cães miram no membro ALIVE mais próximo (`squadT` no loop principal).
-  Bot tem hp 120 → DOWNED (pose própria do operator) → player revive segurando [F]
-  3.5s perto (<2.2m). Player DOWNED: câmera 0.55, só pistola, crawl 1.8, bleedout 28s
-  (hits aceleram -2.5s), bot vem reanimar (canal 3.5s a <1.9m → hp 55%). Game over
-  quando squad todo DOWNED ou bleedout expira.
+- Squad: zumbis e cães miram no membro ALIVE mais próximo (`squadT` no loop).
+  Bot hp 120 → DOWNED (pose própria) → **ícone de revive** (sprite ✚ visível
+  através de paredes, pulsando) + **banner HUD `✚ ALIADO CAÍDO — Ns`** +
+  bleedout 28s → revive com [F] 3.5s <2.2m OU morre de vez (`die()` remove
+  da cena permanentemente). Player DOWNED: câmera 0.55, só pistola, crawl 1.8,
+  bleedout 28s (hits −2.5s), bot reanima (3.5s <1.9m → hp 55%). Game over =
+  squad todo DOWNED ou bleedout.
 - `js/recorder.js` (GameplayRecorder) criado mas NÃO conectado — telemetria/ML
   seguem standby (Etapa 1/2). `getFloorHeight` da spec não existe no mapa revertido.

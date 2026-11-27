@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 /**
- * Textura procedural leve de concreto industrial (128x128)
+ * Textura procedural de concreto industrial (128x128)
  */
 function createConcreteTexture() {
   const canvas = document.createElement('canvas');
@@ -123,51 +123,43 @@ function createWallBuyTexture(weaponName, cost) {
 }
 
 /**
- * MAPA EXPANDIDO ESTILO KINO DER TOTEN (72x72m, 6 Setores, 10 Janelas, 9 Portões, Energia e Palco)
- * Ultra-leve: reutiliza 1 única geometria compartilhada + BFS para navegação perfeita dos zumbis
+ * GERENCIADOR COMPLETO DO MAPA ZOMBIES:
+ * - Portões iniciais acessíveis (500 / 750 pts) sem barreiras invisíveis
+ * - Janelas com 6 tábuas de barricada destrutíveis e reconstruíveis
+ * - Colisão rígida para jogador e zumbis + navegação por zonas
  */
 export class ZombiesMapManager {
   constructor(scene) {
     this.scene = scene;
     this.mapGroup = new THREE.Group();
-    this.mapGroup.name = 'ZombiesTheatreFacility';
+    this.mapGroup.name = 'ZombiesArena';
     this.scene.add(this.mapGroup);
 
-    // Geometria única compartilhada por todo o mapa (desempenho máximo)
     this.unitBox = new THREE.BoxGeometry(1, 1, 1);
 
     const concreteTex = createConcreteTexture();
     const floorTex = concreteTex.clone();
     floorTex.needsUpdate = true;
-    floorTex.repeat.set(28, 28);
+    floorTex.repeat.set(18, 18);
 
     this.materials = {
       floor: new THREE.MeshStandardMaterial({
         map: floorTex,
-        color: 0x62676d,
-        roughness: 0.86,
-      }),
-      stageWood: new THREE.MeshStandardMaterial({
-        map: createWoodPlankTexture(),
-        color: 0x9c7248,
-        roughness: 0.72,
-      }),
-      curtain: new THREE.MeshStandardMaterial({
-        color: 0x6e181e,
+        color: 0x6b7075,
         roughness: 0.85,
       }),
       wall: new THREE.MeshStandardMaterial({
         map: concreteTex,
-        color: 0x8b9198,
+        color: 0x8d9399,
         roughness: 0.78,
       }),
       darkAlcove: new THREE.MeshStandardMaterial({
-        color: 0x141619,
+        color: 0x16181b,
         roughness: 0.95,
       }),
       trim: new THREE.MeshStandardMaterial({
-        color: 0x23262b,
-        roughness: 0.48,
+        color: 0x222529,
+        roughness: 0.5,
         metalness: 0.35,
       }),
       crate: new THREE.MeshStandardMaterial({
@@ -195,62 +187,39 @@ export class ZombiesMapManager {
     this.windows = [];
     this.wallBuys = [];
     this.spawnPoints = [];
-    this.unlockedZones = new Set(['LOBBY']);
+    this.unlockedZones = new Set(['START']);
     this.lastRepairTime = 0;
 
-    // Estado da Energia Principal (Power Switch)
-    this.powerOn = false;
-    this.powerSwitchLever = null;
-    this.powerIndicatorMat = null;
-    this.stageLight = null;
-
-    // Grafo de navegação entre os 6 setores (garante rota sem atravessar paredes)
-    this.zoneGraph = {
-      LOBBY: [
-        { to: 'WEST_WING', doorId: 'door_lobby_west', point: new THREE.Vector3(-14, 0, 25) },
-        { to: 'ALLEY', doorId: 'door_lobby_east', point: new THREE.Vector3(14, 0, 25) },
-        { to: 'FOYER', doorId: 'door_lobby_foyer', point: new THREE.Vector3(0, 0, 16) },
-      ],
-      WEST_WING: [
-        { to: 'LOBBY', doorId: 'door_lobby_west', point: new THREE.Vector3(-14, 0, 25) },
-        { to: 'FOYER', doorId: 'door_foyer_west', point: new THREE.Vector3(-14, 0, 11) },
-        { to: 'POWER_ROOM', doorId: 'door_west_power', point: new THREE.Vector3(-25, 0, 6) },
-      ],
-      ALLEY: [
-        { to: 'LOBBY', doorId: 'door_lobby_east', point: new THREE.Vector3(14, 0, 25) },
-        { to: 'FOYER', doorId: 'door_foyer_east', point: new THREE.Vector3(14, 0, 11) },
-        { to: 'THEATRE', doorId: 'door_alley_theatre', point: new THREE.Vector3(25, 0, 6) },
-      ],
-      FOYER: [
-        { to: 'LOBBY', doorId: 'door_lobby_foyer', point: new THREE.Vector3(0, 0, 16) },
-        { to: 'WEST_WING', doorId: 'door_foyer_west', point: new THREE.Vector3(-14, 0, 11) },
-        { to: 'ALLEY', doorId: 'door_foyer_east', point: new THREE.Vector3(14, 0, 11) },
-        { to: 'THEATRE', doorId: 'door_foyer_theatre', point: new THREE.Vector3(0, 0, 2) },
-      ],
-      POWER_ROOM: [
-        { to: 'WEST_WING', doorId: 'door_west_power', point: new THREE.Vector3(-25, 0, 6) },
-        { to: 'THEATRE', doorId: 'door_power_theatre', point: new THREE.Vector3(-16, 0, -14) },
-      ],
-      THEATRE: [
-        { to: 'FOYER', doorId: 'door_foyer_theatre', point: new THREE.Vector3(0, 0, 2) },
-        { to: 'ALLEY', doorId: 'door_alley_theatre', point: new THREE.Vector3(25, 0, 6) },
-        { to: 'POWER_ROOM', doorId: 'door_power_theatre', point: new THREE.Vector3(-16, 0, -14) },
-      ],
+    // Pontos de passagem entre zonas para guiar os zumbis pelos portões abertos (sem bater na parede)
+    this.zoneCenters = {
+      START: new THREE.Vector3(0, 0, 14),
+      WEST: new THREE.Vector3(-14, 0, 4),
+      COURTYARD: new THREE.Vector3(8, 0, -1),
+      PAP_ROOM: new THREE.Vector3(0, 0, -16),
     };
 
-    // Âncoras prontas para Spawn, Mystery Box, Pack-a-Punch e Interruptor de Energia
+    this.zonePortals = {
+      'START->WEST': { doorId: 'door_west', point: new THREE.Vector3(-8, 0, 13.25) },
+      'WEST->START': { doorId: 'door_west', point: new THREE.Vector3(-8, 0, 13.25) },
+      'START->COURTYARD': { doorId: 'door_courtyard', point: new THREE.Vector3(0, 0, 8) },
+      'COURTYARD->START': { doorId: 'door_courtyard', point: new THREE.Vector3(0, 0, 8) },
+      'WEST->PAP_ROOM': { doorId: 'door_pap_west', point: new THREE.Vector3(-13.25, 0, -10) },
+      'PAP_ROOM->WEST': { doorId: 'door_pap_west', point: new THREE.Vector3(-13.25, 0, -10) },
+      'COURTYARD->PAP_ROOM': { doorId: 'door_pap_east', point: new THREE.Vector3(8.25, 0, -10) },
+      'PAP_ROOM->COURTYARD': { doorId: 'door_pap_east', point: new THREE.Vector3(8.25, 0, -10) },
+    };
+
     this.anchors = {
-      playerSpawn: new THREE.Vector3(0, 1.7, 30),
-      mysteryBox: new THREE.Vector3(31, 0, 20),
-      packAPunch: new THREE.Vector3(0, 0.35, -30),
-      powerSwitch: new THREE.Vector3(-34.8, 1.4, -14),
+      playerSpawn: new THREE.Vector3(0, 1.7, 15.5),
+      mysteryBox: new THREE.Vector3(14, 0, -2),
+      packAPunch: new THREE.Vector3(0, 0.3, -18),
     };
 
     this._buildArena();
   }
 
   /**
-   * Adiciona bloco ao mapa. Só registra colisão no piso se minY < 2.2 (evita barreiras invisíveis em vergas)
+   * Adiciona bloco ao mapa. Só cria colisão no chão se o bloco estiver na altura do corpo (minY < 2.2)
    */
   _addBlock(x, y, z, w, h, d, material, hasCollision = true, colliderId = null) {
     const mesh = new THREE.Mesh(this.unitBox, material);
@@ -272,14 +241,15 @@ export class ZombiesMapManager {
   }
 
   /**
-   * Constrói janela com 6 tábuas de barricada e corredor escuro externo de spawn
+   * Constrói uma janela com 6 tábuas de barricada e corredor escuro externo de spawn
+   * orientation: 'NORTH' (parede sul Z+), 'SOUTH' (parede norte Z-), 'EAST' (parede oeste X-), 'WEST' (parede leste X+)
    */
   _addBarricadedWindow({ id, zone, x, z, orientation }) {
     const winGroup = new THREE.Group();
     winGroup.position.set(x, 0, z);
     this.mapGroup.add(winGroup);
 
-    const isXWall = orientation === 'EAST' || orientation === 'WEST';
+    const isXWall = orientation === 'EAST' || orientation === 'WEST'; // Parede corre ao longo de Z
     const outDir = new THREE.Vector3(
       orientation === 'EAST' ? -1 : orientation === 'WEST' ? 1 : 0,
       0,
@@ -289,8 +259,9 @@ export class ZombiesMapManager {
     const winWidth = 2.2;
     const sillHeight = 1.05;
     const topHeight = 2.65;
-    const wallH = 4.4;
+    const wallH = 4.2;
 
+    // 1. Parapeito inferior sólido e verga superior (sem colisão aérea!)
     if (isXWall) {
       this._addBlock(x, sillHeight * 0.5, z, 0.9, sillHeight, winWidth, this.materials.wall, true, `${id}_sill`);
       this._addBlock(x, (wallH + topHeight) * 0.5, z, 0.9, wallH - topHeight, winWidth, this.materials.wall, false);
@@ -299,7 +270,7 @@ export class ZombiesMapManager {
       this._addBlock(x, (wallH + topHeight) * 0.5, z, winWidth, wallH - topHeight, 0.9, this.materials.wall, false);
     }
 
-    // Moldura metálica
+    // 2. Moldura metálica da janela
     const frameL = new THREE.Mesh(this.unitBox, this.materials.trim);
     const frameR = new THREE.Mesh(this.unitBox, this.materials.trim);
     const frameSill = new THREE.Mesh(this.unitBox, this.materials.trim);
@@ -320,7 +291,7 @@ export class ZombiesMapManager {
     }
     winGroup.add(frameL, frameR, frameSill);
 
-    // Câmara externa escura onde os zumbis nascem
+    // 3. Câmara externa escura atrás da janela (onde o zumbi nasce e caminha até a grade)
     const alcoveDepth = 3.2;
     const cx = x + outDir.x * (0.45 + alcoveDepth * 0.5);
     const cz = z + outDir.z * (0.45 + alcoveDepth * 0.5);
@@ -339,7 +310,7 @@ export class ZombiesMapManager {
       this._addBlock(x, wallH - 0.1, cz, winWidth + 1.2, 0.2, alcoveDepth, this.materials.darkAlcove, false);
     }
 
-    // 6 Tábuas de Madeira
+    // 4. 6 Tábuas de Barricada de Madeira (estilo Nacht der Untoten / Kino)
     const planks = [];
     const plankConfigs = [
       { y: 1.22, tilt: 0.04, sideOffset: -0.12 },
@@ -365,9 +336,21 @@ export class ZombiesMapManager {
       planks.push(plank);
     });
 
-    const outsidePos = new THREE.Vector3(x + outDir.x * 2.2, 0, z + outDir.z * 2.2);
-    const sillPos = new THREE.Vector3(x + outDir.x * 0.75, 0, z + outDir.z * 0.75);
-    const insidePos = new THREE.Vector3(x - outDir.x * 1.15, 0, z - outDir.z * 1.15);
+    const outsidePos = new THREE.Vector3(
+      x + outDir.x * 2.2,
+      0,
+      z + outDir.z * 2.2
+    );
+    const sillPos = new THREE.Vector3(
+      x + outDir.x * 0.75,
+      0,
+      z + outDir.z * 0.75
+    );
+    const insidePos = new THREE.Vector3(
+      x - outDir.x * 1.15,
+      0,
+      z - outDir.z * 1.15
+    );
 
     const winObj = {
       id,
@@ -393,14 +376,14 @@ export class ZombiesMapManager {
   }
 
   /**
-   * Adiciona portão comprável
+   * Adiciona portão comprável (sem viga invisível!)
    */
-  _addBuyableDoor({ id, label, cost, x, z, width, depth, unlocksZones }) {
+  _addBuyableDoor({ id, label, cost, x, z, width, depth, unlocksZone }) {
     const doorGroup = new THREE.Group();
     doorGroup.position.set(x, 0, z);
     this.mapGroup.add(doorGroup);
 
-    const height = 3.3;
+    const height = 3.2;
 
     const beamBottom = new THREE.Mesh(this.unitBox, this.materials.doorBarrier);
     beamBottom.scale.set(width, 0.42, depth);
@@ -441,7 +424,7 @@ export class ZombiesMapManager {
       id,
       label,
       cost,
-      unlocksZones,
+      unlocksZone,
       position: new THREE.Vector3(x, 1.5, z),
       mesh: doorGroup,
       collider,
@@ -474,108 +457,55 @@ export class ZombiesMapManager {
     });
   }
 
-  /**
-   * Constrói o painel elétrico com alavanca interativa na Sala de Energia
-   */
-  _buildPowerSwitch(x, y, z) {
-    const panelGroup = new THREE.Group();
-    panelGroup.position.set(x, y, z);
-    this.mapGroup.add(panelGroup);
-
-    const box = new THREE.Mesh(this.unitBox, this.materials.trim);
-    box.scale.set(0.35, 1.1, 0.75);
-    panelGroup.add(box);
-
-    this.powerIndicatorMat = new THREE.MeshBasicMaterial({ color: 0xdd2222 });
-    const indicator = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.14, 0.14), this.powerIndicatorMat);
-    indicator.position.set(0.02, 0.35, 0);
-    panelGroup.add(indicator);
-
-    this.powerSwitchLever = new THREE.Group();
-    this.powerSwitchLever.position.set(0.18, 0, 0);
-    this.powerSwitchLever.rotation.z = -0.55; // Desligado (para baixo)
-
-    const arm = new THREE.Mesh(this.unitBox, this.materials.doorBarrier);
-    arm.scale.set(0.08, 0.55, 0.08);
-    arm.position.y = 0.25;
-    this.powerSwitchLever.add(arm);
-
-    panelGroup.add(this.powerSwitchLever);
-
-    // Holofote do palco que acende quando a energia é ligada
-    this.stageLight = new THREE.PointLight(0x66ccff, 0, 28);
-    this.stageLight.position.set(0, 3.8, -28);
-    this.mapGroup.add(this.stageLight);
-  }
-
   _buildArena() {
-    const H = 4.4;
+    const H = 4.2;
 
-    // Piso geral da instalação (72x72m)
-    this._addBlock(0, -0.1, 0, 72, 0.2, 72, this.materials.floor, false);
-
-    // ====================================================
-    // MUROS EXTERNOS (72x72m) COM 10 JANELAS BARRICADAS
-    // ====================================================
-    // 1. Parede Sul (Z = +36): 2 janelas no Saguão Inicial (x = -7 e x = +7)
-    this._addBlock(-22.05, H / 2, 36, 27.9, H, 1, this.materials.wall);
-    this._addBarricadedWindow({ id: 'win_lobby_sw', zone: 'LOBBY', x: -7, z: 36, orientation: 'NORTH' });
-    this._addBlock(0, H / 2, 36, 11.8, H, 1, this.materials.wall);
-    this._addBarricadedWindow({ id: 'win_lobby_se', zone: 'LOBBY', x: 7, z: 36, orientation: 'NORTH' });
-    this._addBlock(22.05, H / 2, 36, 27.9, H, 1, this.materials.wall);
-
-    // 2. Parede Oeste (X = -36): 2 janelas na Ala Oeste (z = 26, 14) + 2 na Sala de Energia (z = -6, -20)
-    this._addBlock(-36, H / 2, 31.55, 1, H, 8.9, this.materials.wall);
-    this._addBarricadedWindow({ id: 'win_west_1', zone: 'WEST_WING', x: -36, z: 26, orientation: 'EAST' });
-    this._addBlock(-36, H / 2, 20.0, 1, H, 9.8, this.materials.wall);
-    this._addBarricadedWindow({ id: 'win_west_2', zone: 'WEST_WING', x: -36, z: 14, orientation: 'EAST' });
-    this._addBlock(-36, H / 2, 4.0, 1, H, 17.8, this.materials.wall);
-    this._addBarricadedWindow({ id: 'win_power_1', zone: 'POWER_ROOM', x: -36, z: -6, orientation: 'EAST' });
-    this._addBlock(-36, H / 2, -13.0, 1, H, 11.8, this.materials.wall);
-    this._addBarricadedWindow({ id: 'win_power_2', zone: 'POWER_ROOM', x: -36, z: -20, orientation: 'EAST' });
-    this._addBlock(-36, H / 2, -28.55, 1, H, 14.9, this.materials.wall);
-
-    // 3. Parede Leste (X = +36): 2 janelas no Beco (z = 26, 14) + 1 no Teatro Leste (z = -12)
-    this._addBlock(36, H / 2, 31.55, 1, H, 8.9, this.materials.wall);
-    this._addBarricadedWindow({ id: 'win_alley_1', zone: 'ALLEY', x: 36, z: 26, orientation: 'WEST' });
-    this._addBlock(36, H / 2, 20.0, 1, H, 9.8, this.materials.wall);
-    this._addBarricadedWindow({ id: 'win_alley_2', zone: 'ALLEY', x: 36, z: 14, orientation: 'WEST' });
-    this._addBlock(36, H / 2, 1.0, 1, H, 23.8, this.materials.wall);
-    this._addBarricadedWindow({ id: 'win_theatre_e', zone: 'THEATRE', x: 36, z: -12, orientation: 'WEST' });
-    this._addBlock(36, H / 2, -24.55, 1, H, 22.9, this.materials.wall);
-
-    // 4. Parede Norte (Z = -36): 2 janelas nos bastidores do Palco (x = -10 e x = +10)
-    this._addBlock(-23.55, H / 2, -36, 24.9, H, 1, this.materials.wall);
-    this._addBarricadedWindow({ id: 'win_stage_w', zone: 'THEATRE', x: -10, z: -36, orientation: 'SOUTH' });
-    this._addBlock(0, H / 2, -36, 17.8, H, 1, this.materials.wall);
-    this._addBarricadedWindow({ id: 'win_stage_e', zone: 'THEATRE', x: 10, z: -36, orientation: 'SOUTH' });
-    this._addBlock(23.55, H / 2, -36, 24.9, H, 1, this.materials.wall);
+    // Chão principal
+    this._addBlock(0, -0.1, 0, 44, 0.2, 44, this.materials.floor, false);
 
     // ====================================================
-    // SETOR 1: SAGUÃO INICIAL (LOBBY)
+    // MUROS EXTERNOS COM ABERTURAS PARA AS 6 JANELAS
     // ====================================================
-    // Pilares centrais decorativos com corredores largos nas laterais
-    this._addBlock(-6.5, H / 2, 24, 1.4, H, 1.4, this.materials.trim);
-    this._addBlock(6.5, H / 2, 24, 1.4, H, 1.4, this.materials.trim);
+    // 1. Parede Sul (Z = +22): Janela central na Sala Inicial (x = 0, z = 22)
+    this._addBlock(-11.55, H / 2, 22, 20.9, H, 1, this.materials.wall);
+    this._addBlock(11.55, H / 2, 22, 20.9, H, 1, this.materials.wall);
+    this._addBarricadedWindow({ id: 'win_start_south', zone: 'START', x: 0, z: 22, orientation: 'NORTH' });
 
-    // Divisória Oeste (x = -14) com Portão 1 (z = 25) e Portão 3 (z = 11)
-    this._addBlock(-14, H / 2, 31.625, 0.8, H, 8.75, this.materials.wall);
-    this._addBlock(-14, 3.85, 25, 0.8, 1.1, 4.5, this.materials.trim, false);
-    this._addBlock(-14, H / 2, 18.0, 0.8, H, 9.5, this.materials.wall);
-    this._addBlock(-14, 3.85, 11, 0.8, 1.1, 4.5, this.materials.trim, false);
-    this._addBlock(-14, H / 2, 7.175, 0.8, H, 3.15, this.materials.wall);
+    // 2. Parede Leste (X = +22): Janela na Sala Inicial (z = 14) e Janela no Pátio (z = -2)
+    this._addBlock(22, H / 2, 18.55, 1, H, 6.9, this.materials.wall);
+    this._addBarricadedWindow({ id: 'win_start_east', zone: 'START', x: 22, z: 14, orientation: 'WEST' });
+    this._addBlock(22, H / 2, 6.0, 1, H, 13.8, this.materials.wall);
+    this._addBarricadedWindow({ id: 'win_court_east', zone: 'COURTYARD', x: 22, z: -2, orientation: 'WEST' });
+    this._addBlock(22, H / 2, -12.55, 1, H, 18.9, this.materials.wall);
 
-    // Divisória Leste (x = +14) com Portão 2 (z = 25) e Portão 4 (z = 11)
-    this._addBlock(14, H / 2, 31.625, 0.8, H, 8.75, this.materials.wall);
-    this._addBlock(14, 3.85, 25, 0.8, 1.1, 4.5, this.materials.trim, false);
-    this._addBlock(14, H / 2, 18.0, 0.8, H, 9.5, this.materials.wall);
-    this._addBlock(14, 3.85, 11, 0.8, 1.1, 4.5, this.materials.trim, false);
-    this._addBlock(14, H / 2, 7.175, 0.8, H, 3.15, this.materials.wall);
+    // 3. Parede Oeste (X = -22): Janela na Ala Oeste (z = 6) e Janela na Câmara PaP (z = -16)
+    this._addBlock(-22, H / 2, 14.55, 1, H, 14.9, this.materials.wall);
+    this._addBarricadedWindow({ id: 'win_west_main', zone: 'WEST', x: -22, z: 6, orientation: 'EAST' });
+    this._addBlock(-22, H / 2, -5.0, 1, H, 19.8, this.materials.wall);
+    this._addBarricadedWindow({ id: 'win_pap_west', zone: 'PAP_ROOM', x: -22, z: -16, orientation: 'EAST' });
+    this._addBlock(-22, H / 2, -19.55, 1, H, 4.9, this.materials.wall);
 
-    // Divisória Norte do Saguão (z = 16) com Portão Central para o Hall Superior
-    this._addBlock(-8.5, H / 2, 16, 11.0, H, 0.8, this.materials.wall);
-    this._addBlock(8.5, H / 2, 16, 11.0, H, 0.8, this.materials.wall);
-    this._addBlock(0, 3.85, 16, 6.0, 1.1, 0.8, this.materials.trim, false);
+    // 4. Parede Norte (Z = -22): Janela na Câmara PaP (x = 10)
+    this._addBlock(-6.55, H / 2, -22, 30.9, H, 1, this.materials.wall);
+    this._addBarricadedWindow({ id: 'win_pap_north', zone: 'PAP_ROOM', x: 10, z: -22, orientation: 'SOUTH' });
+    this._addBlock(16.55, H / 2, -22, 10.9, H, 1, this.materials.wall);
+
+    // ====================================================
+    // SETOR 1: SALA INICIAL (START)
+    // ====================================================
+    // Parede Norte da Sala Inicial (com vão de 6m no centro para o Portão do Pátio)
+    this._addBlock(-5.5, H / 2, 8, 5, H, 0.8, this.materials.wall);
+    this._addBlock(5.5, H / 2, 8, 5, H, 0.8, this.materials.wall);
+    this._addBlock(0, 3.7, 8, 6, 1.0, 0.8, this.materials.trim, false); // Verga sem colisão!
+
+    // Parede Oeste da Sala Inicial (com vão de 4.5m para o Portão da Ala Oeste)
+    this._addBlock(-8, H / 2, 18.75, 0.8, H, 6.5, this.materials.wall);
+    this._addBlock(-8, H / 2, 9.5, 0.8, H, 3.0, this.materials.wall);
+    this._addBlock(-8, 3.7, 13.25, 0.8, 1.0, 4.5, this.materials.trim, false); // Verga sem colisão!
+
+    // Parede Leste da Sala Inicial (com abertura livre de 4m perto da janela leste)
+    this._addBlock(8, H / 2, 18.5, 0.8, H, 7.0, this.materials.wall);
+    this._addBlock(8, H / 2, 9.5, 0.8, H, 3.0, this.materials.wall);
 
     // Wall Buy inicial: Olympia (500 pts)
     this._addWallBuy({
@@ -583,56 +513,46 @@ export class ZombiesMapManager {
       weaponName: 'OLYMPIA',
       cost: 500,
       ammoCost: 250,
-      x: 13.55,
+      x: 7.55,
       y: 1.55,
-      z: 31,
+      z: 18,
       rotY: -Math.PI / 2,
     });
 
-    // PORTÕES DO SAGUÃO INICIAL (Baratos: 500 / 750 pts)
+    // PORTÃO 1 (BARATO): Sala Inicial -> Ala Oeste (500 pts)
     this._addBuyableDoor({
-      id: 'door_lobby_west',
+      id: 'door_west',
       label: 'Abrir Ala Oeste',
       cost: 500,
-      x: -14,
-      z: 25,
+      x: -8,
+      z: 13.25,
       width: 0.45,
       depth: 4.5,
-      unlocksZones: ['WEST_WING'],
+      unlocksZone: 'WEST',
     });
 
+    // PORTÃO 2 (BARATO): Sala Inicial -> Pátio Central (750 pts)
     this._addBuyableDoor({
-      id: 'door_lobby_east',
-      label: 'Abrir Beco Lateral',
-      cost: 500,
-      x: 14,
-      z: 25,
-      width: 0.45,
-      depth: 4.5,
-      unlocksZones: ['ALLEY'],
-    });
-
-    this._addBuyableDoor({
-      id: 'door_lobby_foyer',
-      label: 'Abrir Hall Superior',
+      id: 'door_courtyard',
+      label: 'Abrir Pátio Central',
       cost: 750,
       x: 0,
-      z: 16,
+      z: 8,
       width: 6.0,
       depth: 0.45,
-      unlocksZones: ['FOYER'],
+      unlocksZone: 'COURTYARD',
     });
 
     // ====================================================
-    // SETOR 2: ALA OESTE / CAMARINS (WEST_WING)
+    // SETOR 2: ALA OESTE / DEPÓSITO (WEST)
     // ====================================================
-    this._addBlock(-25, 0.75, 22, 2.4, 1.5, 2.4, this.materials.crate);
-    this._addBlock(-21, 0.60, 12, 2.0, 1.2, 2.0, this.materials.crate);
+    this._addBlock(-8, H / 2, -1, 0.8, H, 18, this.materials.wall);
+    this._addBlock(-18.75, H / 2, -10, 6.5, H, 0.8, this.materials.wall);
+    this._addBlock(-9.5, H / 2, -10, 3.0, H, 0.8, this.materials.wall);
+    this._addBlock(-13.25, 3.7, -10, 4.5, 1.0, 0.8, this.materials.trim, false); // Verga sem colisão!
 
-    // Parede Norte da Ala Oeste (z = 6) para a Sala de Energia
-    this._addBlock(-31.75, H / 2, 6, 8.5, H, 0.8, this.materials.wall);
-    this._addBlock(-18.25, H / 2, 6, 8.5, H, 0.8, this.materials.wall);
-    this._addBlock(-25, 3.85, 6, 5.0, 1.1, 0.8, this.materials.trim, false);
+    this._addBlock(-15, 0.75, 11, 2.2, 1.5, 2.2, this.materials.crate);
+    this._addBlock(-13.5, 0.55, -2, 1.8, 1.1, 1.8, this.materials.crate);
 
     // Wall Buy: MP5 SD (1000 pts)
     this._addWallBuy({
@@ -640,44 +560,33 @@ export class ZombiesMapManager {
       weaponName: 'MP5 SD',
       cost: 1000,
       ammoCost: 500,
-      x: -14.45,
+      x: -8.45,
       y: 1.55,
-      z: 19,
+      z: 2,
       rotY: -Math.PI / 2,
     });
 
+    // PORTÃO 3: Ala Oeste -> Câmara de Energia (1000 pts)
     this._addBuyableDoor({
-      id: 'door_foyer_west',
-      label: 'Abrir Hall Superior',
-      cost: 750,
-      x: -14,
-      z: 11,
-      width: 0.45,
-      depth: 4.5,
-      unlocksZones: ['FOYER'],
-    });
-
-    this._addBuyableDoor({
-      id: 'door_west_power',
-      label: 'Abrir Sala de Energia',
-      cost: 750,
-      x: -25,
-      z: 6,
-      width: 5.0,
+      id: 'door_pap_west',
+      label: 'Abrir Câmara de Energia',
+      cost: 1000,
+      x: -13.25,
+      z: -10,
+      width: 4.5,
       depth: 0.45,
-      unlocksZones: ['POWER_ROOM'],
+      unlocksZone: 'PAP_ROOM',
     });
 
     // ====================================================
-    // SETOR 3: BECO LATERAL (ALLEY)
+    // SETOR 3: PÁTIO CENTRAL (COURTYARD)
     // ====================================================
-    this._addBlock(23, 0.75, 28, 2.4, 1.5, 2.2, this.materials.crate);
-    this._addBlock(27, 0.65, 14, 2.2, 1.3, 2.2, this.materials.crate);
+    this._addBlock(4, H / 2, -1, 1.6, H, 1.6, this.materials.trim);
+    this._addBlock(14, 0.7, 3, 2.0, 1.4, 2.0, this.materials.crate);
 
-    // Parede Norte do Beco (z = 6) para o Teatro
-    this._addBlock(18.25, H / 2, 6, 8.5, H, 0.8, this.materials.wall);
-    this._addBlock(31.75, H / 2, 6, 8.5, H, 0.8, this.materials.wall);
-    this._addBlock(25, 3.85, 6, 5.0, 1.1, 0.8, this.materials.trim, false);
+    this._addBlock(-1.5, H / 2, -10, 13, H, 0.8, this.materials.wall);
+    this._addBlock(16.5, H / 2, -10, 10, H, 0.8, this.materials.wall);
+    this._addBlock(8.25, 3.7, -10, 6.5, 1.0, 0.8, this.materials.trim, false); // Verga sem colisão!
 
     // Wall Buy: XM4 (1500 pts)
     this._addWallBuy({
@@ -685,66 +594,29 @@ export class ZombiesMapManager {
       weaponName: 'XM4',
       cost: 1500,
       ammoCost: 750,
-      x: 14.45,
+      x: 21.45,
       y: 1.55,
-      z: 19,
-      rotY: Math.PI / 2,
+      z: -6,
+      rotY: -Math.PI / 2,
     });
 
+    // PORTÃO 4: Pátio -> Câmara Pack-a-Punch (1250 pts)
     this._addBuyableDoor({
-      id: 'door_foyer_east',
-      label: 'Abrir Hall Superior',
-      cost: 750,
-      x: 14,
-      z: 11,
-      width: 0.45,
-      depth: 4.5,
-      unlocksZones: ['FOYER'],
-    });
-
-    this._addBuyableDoor({
-      id: 'door_alley_theatre',
-      label: 'Abrir Entrada Lateral do Teatro',
-      cost: 750,
-      x: 25,
-      z: 6,
-      width: 5.0,
+      id: 'door_pap_east',
+      label: 'Abrir Câmara Pack-a-Punch',
+      cost: 1250,
+      x: 8.25,
+      z: -10,
+      width: 6.5,
       depth: 0.45,
-      unlocksZones: ['THEATRE'],
+      unlocksZone: 'PAP_ROOM',
     });
 
     // ====================================================
-    // SETOR 4: HALL SUPERIOR (FOYER -> Portas Duplas do Teatro)
+    // SETOR 4: CÂMARA PACK-A-PUNCH (PAP_ROOM)
     // ====================================================
-    this._addBlock(-9.8, H / 2, 2, 13.2, H, 0.8, this.materials.wall);
-    this._addBlock(8.8, H / 2, 2, 11.2, H, 0.8, this.materials.wall);
-    this._addBlock(0, 3.85, 2, 6.4, 1.1, 0.8, this.materials.trim, false);
-
-    this._addBuyableDoor({
-      id: 'door_foyer_theatre',
-      label: 'Abrir Portas do Teatro',
-      cost: 1000,
-      x: 0,
-      z: 2,
-      width: 6.4,
-      depth: 0.45,
-      unlocksZones: ['THEATRE'],
-    });
-
-    // ====================================================
-    // SETOR 5: SALA DE ENERGIA (POWER_ROOM)
-    // ====================================================
-    // Geradores industriais
-    this._addBlock(-28, 1.1, -24, 4.0, 2.2, 2.4, this.materials.trim);
-    this._addBlock(-28, 1.1, -8, 3.2, 2.2, 2.2, this.materials.trim);
-
-    // Alavanca de Energia na parede oeste
-    this._buildPowerSwitch(-35.3, 1.45, -14);
-
-    // Parede Leste da Sala de Energia (x = -16) conectando ao Teatro
-    this._addBlock(-16, H / 2, -26.25, 0.8, H, 19.5, this.materials.wall);
-    this._addBlock(-16, 3.85, -14, 0.8, 1.1, 5.0, this.materials.trim, false);
-    this._addBlock(-16, H / 2, -4.55, 0.8, H, 13.9, this.materials.wall);
+    this._addBlock(0, 0.15, -18, 3.4, 0.3, 2.4, this.materials.trim, false);
+    this.anchors.packAPunch.set(0, 0.3, -18);
 
     // Wall Buy: FFAR 1 (1750 pts)
     this._addWallBuy({
@@ -752,66 +624,39 @@ export class ZombiesMapManager {
       weaponName: 'FFAR 1',
       cost: 1750,
       ammoCost: 850,
-      x: -16.45,
+      x: -12,
       y: 1.55,
-      z: -24,
-      rotY: -Math.PI / 2,
+      z: -21.45,
+      rotY: 0,
     });
-
-    this._addBuyableDoor({
-      id: 'door_power_theatre',
-      label: 'Abrir Acesso ao Palco',
-      cost: 1000,
-      x: -16,
-      z: -14,
-      width: 0.45,
-      depth: 5.0,
-      unlocksZones: ['THEATRE'],
-    });
-
-    // ====================================================
-    // SETOR 6: TEATRO PRINCIPAL & PALCO PACK-A-PUNCH (THEATRE)
-    // ====================================================
-    // Colunas estruturais da plateia com corredores amplos de 6m+ para treinar hordas
-    this._addBlock(-8, H / 2, -10, 1.4, H, 1.4, this.materials.trim);
-    this._addBlock(12, H / 2, -10, 1.4, H, 1.4, this.materials.trim);
-    this._addBlock(24, H / 2, -16, 1.6, H, 1.6, this.materials.trim);
-
-    // Palco elevado de madeira ao fundo do Teatro (z = -25 a -35)
-    this._addBlock(2, 0.18, -30, 26, 0.36, 9.5, this.materials.stageWood, false);
-
-    // Cortinas vermelhas clássicas nas laterais do palco
-    this._addBlock(-11.2, H / 2, -26, 1.2, H, 2.2, this.materials.curtain);
-    this._addBlock(15.2, H / 2, -26, 1.2, H, 2.2, this.materials.curtain);
-
-    // Base do Pack-a-Punch no centro do Palco
-    this._addBlock(0, 0.45, -30, 3.2, 0.25, 2.2, this.materials.trim, false);
-    this.anchors.packAPunch.set(0, 0.58, -30);
   }
 
+  /**
+   * Retorna os pontos de spawn das janelas pertencentes às zonas já desbloqueadas
+   */
   getActiveSpawnPoints() {
     return this.spawnPoints.filter((sp) => this.unlockedZones.has(sp.zone));
   }
 
   /**
-   * Identifica em qual dos 6 setores do mapa uma posição está
+   * Identifica em qual setor do mapa uma posição está
    */
   getZoneAtPosition(pos) {
-    if (pos.x < -16 && pos.z < 6) return 'POWER_ROOM';
-    if (pos.z < 2) return 'THEATRE';
-    if (pos.x < -14) return 'WEST_WING';
-    if (pos.x > 14) return 'ALLEY';
-    if (pos.z < 16) return 'FOYER';
-    return 'LOBBY';
+    if (pos.z < -10) return 'PAP_ROOM';
+    if (pos.x < -8) return 'WEST';
+    if (pos.z > 8) return 'START';
+    return 'COURTYARD';
   }
 
   /**
-   * NAVEGAÇÃO INTELIGENTE DE ZUMBI (Janelas + Busca em Largura BFS pelos portões abertos)
+   * NAVEGAÇÃO INTELIGENTE DE ZUMBI (Impede zumbis de atravessar ou empurrar paredes!)
+   * Gerencia: 1) Caminhar até a janela -> 2) Quebrar tábuas -> 3) Pular janela -> 4) Seguir portões abertos
+   * (adaptado: opera em zombie.root; flags ficam na instância Zombie)
    */
   moveZombie(zombie, playerPos, speed, dt) {
     const zp = zombie.root.position;
 
-    // 1. Zumbi nasceu atrás de uma janela barricada:
+    // 1. Se o zumbi nasceu em uma janela barricada e ainda está do lado de fora:
     if (zombie.spawnWindow && !zombie.hasEnteredArena) {
       const win = zombie.spawnWindow;
 
@@ -819,6 +664,7 @@ export class ZombiesMapManager {
         const distToSill = zp.distanceTo(win.sillPos);
 
         if (distToSill > 0.35) {
+          // Anda até a grade da janela
           const dir = new THREE.Vector3().subVectors(win.sillPos, zp);
           dir.y = 0;
           dir.normalize();
@@ -827,6 +673,7 @@ export class ZombiesMapManager {
           return;
         }
 
+        // Chegou na janela: arranca as tábuas uma por uma antes de entrar
         if (win.plankCount > 0) {
           win.breakProgress += dt;
           if (win.breakProgress >= 1.15) {
@@ -836,14 +683,16 @@ export class ZombiesMapManager {
           return;
         }
 
+        // Todas as tábuas quebradas: inicia travessia do parapeito da janela!
         zombie.isClimbingWindow = true;
         zombie.climbProgress = 0;
       }
 
+      // Animação suave pulando o parapeito da janela para dentro da arena
       zombie.climbProgress += dt * 1.4;
       const t = Math.min(1, zombie.climbProgress);
       zp.lerpVectors(win.sillPos, win.insidePos, t);
-      zp.y = Math.sin(t * Math.PI) * 0.85;
+      zp.y = Math.sin(t * Math.PI) * 0.85; // Eleva para passar por cima do parapeito
 
       if (t >= 1) {
         zp.y = 0;
@@ -853,15 +702,15 @@ export class ZombiesMapManager {
       return;
     }
 
-    // 2. Zumbi dentro da arena: encontra o portão aberto mais próximo rumo ao jogador via BFS
+    // 2. Zumbi já está dentro da arena: navega por zonas através dos portões abertos
     const zombieZone = this.getZoneAtPosition(zp);
     const playerZone = this.getZoneAtPosition(playerPos);
     let targetPos = playerPos;
 
     if (zombieZone !== playerZone) {
-      const waypoint = this._findNextOpenPortal(zombieZone, playerZone);
-      if (waypoint) {
-        targetPos = waypoint;
+      const nextWaypoint = this._getNextZoneWaypoint(zombieZone, playerZone);
+      if (nextWaypoint) {
+        targetPos = nextWaypoint;
       }
     }
 
@@ -873,37 +722,26 @@ export class ZombiesMapManager {
       zombie.root.rotation.y = Math.atan2(moveDir.x, moveDir.z);
     }
 
-    // 3. Colisão rígida multi-passagem contra paredes, caixas e portões fechados
+    // 3. Aplica colisão rígida contra TODAS as paredes, caixas e portões fechados!
     this.resolveCollisions(zp, 0.42);
   }
 
-  /**
-   * Busca em largura (BFS) para guiar zumbis por múltiplos setores abertos
-   */
-  _findNextOpenPortal(startZone, goalZone) {
-    if (startZone === goalZone) return null;
-
-    const queue = [{ zone: startZone, firstPoint: null }];
-    const visited = new Set([startZone]);
-
-    while (queue.length > 0) {
-      const current = queue.shift();
-      const neighbors = this.zoneGraph[current.zone] || [];
-
-      for (const edge of neighbors) {
-        if (visited.has(edge.to)) continue;
-        if (!this._isDoorOpen(edge.doorId)) continue;
-
-        const nextFirstPoint = current.firstPoint || edge.point;
-        if (edge.to === goalZone) {
-          return nextFirstPoint;
-        }
-
-        visited.add(edge.to);
-        queue.push({ zone: edge.to, firstPoint: nextFirstPoint });
-      }
+  _getNextZoneWaypoint(fromZone, toZone) {
+    const direct = this.zonePortals[`${fromZone}->${toZone}`];
+    if (direct && this._isDoorOpen(direct.doorId)) {
+      return direct.point;
     }
 
+    // Rota alternativa de 2 passos (ex: WEST -> START -> COURTYARD ou WEST -> PAP_ROOM -> COURTYARD)
+    const allZones = ['START', 'WEST', 'COURTYARD', 'PAP_ROOM'];
+    for (const mid of allZones) {
+      if (mid === fromZone || mid === toZone) continue;
+      const leg1 = this.zonePortals[`${fromZone}->${mid}`];
+      const leg2 = this.zonePortals[`${mid}->${toZone}`];
+      if (leg1 && leg2 && this._isDoorOpen(leg1.doorId) && this._isDoorOpen(leg2.doorId)) {
+        return leg1.point;
+      }
+    }
     return null;
   }
 
@@ -923,28 +761,18 @@ export class ZombiesMapManager {
   repairWindowPlank(win, onEarnPoints) {
     if (!win || win.plankCount >= win.maxPlanks) return false;
     const now = performance.now();
-    if (now - this.lastRepairTime < 550) return false;
+    if (now - this.lastRepairTime < 550) return false; // Ritmo realista de martelada
 
     this.lastRepairTime = now;
     win.planks[win.plankCount].visible = true;
     win.plankCount++;
-    if (onEarnPoints) onEarnPoints(10);
+    if (onEarnPoints) onEarnPoints(10); // +10 pontos por tábua reconstruída
     this._playWoodHammerSound();
     return true;
   }
 
-  activatePower() {
-    if (this.powerOn) return false;
-    this.powerOn = true;
-    if (this.powerSwitchLever) this.powerSwitchLever.rotation.z = 0.55;
-    if (this.powerIndicatorMat) this.powerIndicatorMat.color.setHex(0x22ee55);
-    if (this.stageLight) this.stageLight.intensity = 2.8;
-    this._playDoorOpenSound();
-    return true;
-  }
-
   /**
-   * Retorna prompt de interação para Portões, Energia, Janelas e Wall Buys
+   * Retorna prompt de interação para Portões, Janelas danificadas e Wall Buys
    */
   getInteractablePrompt(playerPos, maxDist = 3.2) {
     for (const door of this.doors) {
@@ -956,14 +784,6 @@ export class ZombiesMapManager {
           text: `Pressione [F] para ${door.label} [Custo: ${door.cost}]`,
         };
       }
-    }
-
-    if (!this.powerOn && playerPos.distanceTo(this.anchors.powerSwitch) <= maxDist) {
-      return {
-        type: 'POWER',
-        target: null,
-        text: 'Pressione [F] para Ligar a Energia Principal',
-      };
     }
 
     for (const win of this.windows) {
@@ -995,10 +815,9 @@ export class ZombiesMapManager {
 
     onSpendPoints(door.cost);
     door.isOpen = true;
-    for (const z of door.unlocksZones) {
-      this.unlockedZones.add(z);
-    }
+    this.unlockedZones.add(door.unlocksZone);
 
+    // Remove imediatamente o colisor físico do portão
     const idx = this.colliders.indexOf(door.collider);
     if (idx !== -1) this.colliders.splice(idx, 1);
 
@@ -1006,6 +825,9 @@ export class ZombiesMapManager {
     return true;
   }
 
+  /**
+   * Colisão circular multi-passagem (2 iterações evitam vazamento em quinas)
+   */
   resolveCollisions(position, radius = 0.45) {
     for (let iter = 0; iter < 2; iter++) {
       for (let i = 0; i < this.colliders.length; i++) {
@@ -1025,6 +847,7 @@ export class ZombiesMapManager {
             position.x += (dx / dist) * overlap;
             position.z += (dz / dist) * overlap;
           } else {
+            // Caso o centro esteja exatamente dentro da borda, empurra para o lado mais próximo
             const penLeft = Math.abs(position.x - box.minX);
             const penRight = Math.abs(box.maxX - position.x);
             const penTop = Math.abs(position.z - box.minZ);
@@ -1045,7 +868,7 @@ export class ZombiesMapManager {
     for (const door of this.doors) {
       if (door.isOpen && door.openingProgress < 1) {
         door.openingProgress = Math.min(1, door.openingProgress + dt * 2.2);
-        door.mesh.position.y = door.openingProgress * 3.5;
+        door.mesh.position.y = door.openingProgress * 3.4;
         if (door.openingProgress >= 1) {
           door.mesh.visible = false;
         }

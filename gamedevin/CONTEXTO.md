@@ -59,15 +59,21 @@ Regra do projeto: arma nova implementada vira a arma inicial (facilita testar).
    (announce próprio + Max Ammo no último kill); rounds >=6 misturam 18%/spawn (máx 2).
    Morte solta nuvem de gás (ToxicGasManager, 4dmg/0.5s, raio 2.4, 4.5s).
    dog.hit segue contrato Zombie ('kill'/'hit'); inimigos dividem o array `zombies`.
+7. Bot aliado v1 (js/bot.js): companheiro determinístico — segue/atira/revive;
+   squad-targeting nos zumbis; DOWNED/bleedout/revive 3.5s nos dois sentidos.
 
-## Specs em STANDBY (não implementar sem ordem expressa)
-- `docs/especifica_o_bot_telemetria_e_revive.md` (V1) + `docs/especifica_o_bot_operador_v2.md` (V2)
-  — bot aliado por behavioral cloning: Etapa 1 telemetria 10Hz (obs→act, export JSON);
-  Etapa 2 bot híbrido (MLP + navegação por zonas); Etapa 3 squad/revive
-  (DOWNED, bleedout ~28s, revive 3.5s [F]).
-  ASSETS JÁ CRIADOS (não conectados ao loop): `js/bot_operator.js`
-  (`createColdWarOperatorMesh` — operador voxel com AK, estados COMBAT/DOWNED,
-  `triggerFire`/`updateAnimation`; ver `docs/Referencia_Bot_Operador_Pixel_ColdWar.jfif`)
-  e `js/recorder.js` (`GameplayRecorder` — amostra a 100ms, `exportJson` via Blob).
-  ATENÇÃO p/ quando ativar: `getFloorHeight` citado na spec NÃO existe no mapa revertido
-  (era da Casa Spawn de 2 andares) — dropar ou reimplementar conforme necessidade.
+## Bot aliado (IMPLEMENTADO v1 — determinístico, sem ML)
+- `js/bot.js` (`Bot`) + `js/bot_operator.js` (`createColdWarOperatorMesh`, spec V2).
+- Spawnado por padrão ao lado do player (`?nobot` desliga). Segue o player (>3m anda,
+  >7m corre, >24m teleporta atrás), navega zonas via `_getNextZoneWaypoint` +
+  `resolveCollisions`, evita nuvens de gás tóxico.
+- Combate: alvo = zumbi `hasEnteredArena` mais próximo (<18m) com LOS limpa
+  (slab-test 2D vs `map.colliders`); atira 26dmg a cada 0.34s com tracer+`playAK47Shot`;
+  kill do bot dá +50 pts.
+- Squad: zumbis e cães miram no membro ALIVE mais próximo (`squadT` no loop principal).
+  Bot tem hp 120 → DOWNED (pose própria do operator) → player revive segurando [F]
+  3.5s perto (<2.2m). Player DOWNED: câmera 0.55, só pistola, crawl 1.8, bleedout 28s
+  (hits aceleram -2.5s), bot vem reanimar (canal 3.5s a <1.9m → hp 55%). Game over
+  quando squad todo DOWNED ou bleedout expira.
+- `js/recorder.js` (GameplayRecorder) criado mas NÃO conectado — telemetria/ML
+  seguem standby (Etapa 1/2). `getFloorHeight` da spec não existe no mapa revertido.

@@ -1,4 +1,4 @@
-SNAPSHOT DO PROJETO — 27/11/2026, 13:42:41
+SNAPSHOT DO PROJETO — 27/11/2026, 13:54:15
 
 # CONTEXTO ATUAL DO PROJETO (para o Gemini se situar)
 
@@ -61,18 +61,24 @@ Regra do projeto: arma nova implementada vira a arma inicial (facilita testar).
    (announce próprio + Max Ammo no último kill); rounds >=6 misturam 18%/spawn (máx 2).
    Morte solta nuvem de gás (ToxicGasManager, 4dmg/0.5s, raio 2.4, 4.5s).
    dog.hit segue contrato Zombie ('kill'/'hit'); inimigos dividem o array `zombies`.
+7. Bot aliado v1 (js/bot.js): companheiro determinístico — segue/atira/revive;
+   squad-targeting nos zumbis; DOWNED/bleedout/revive 3.5s nos dois sentidos.
 
-## Specs em STANDBY (não implementar sem ordem expressa)
-- `docs/especifica_o_bot_telemetria_e_revive.md` (V1) + `docs/especifica_o_bot_operador_v2.md` (V2)
-  — bot aliado por behavioral cloning: Etapa 1 telemetria 10Hz (obs→act, export JSON);
-  Etapa 2 bot híbrido (MLP + navegação por zonas); Etapa 3 squad/revive
-  (DOWNED, bleedout ~28s, revive 3.5s [F]).
-  ASSETS JÁ CRIADOS (não conectados ao loop): `js/bot_operator.js`
-  (`createColdWarOperatorMesh` — operador voxel com AK, estados COMBAT/DOWNED,
-  `triggerFire`/`updateAnimation`; ver `docs/Referencia_Bot_Operador_Pixel_ColdWar.jfif`)
-  e `js/recorder.js` (`GameplayRecorder` — amostra a 100ms, `exportJson` via Blob).
-  ATENÇÃO p/ quando ativar: `getFloorHeight` citado na spec NÃO existe no mapa revertido
-  (era da Casa Spawn de 2 andares) — dropar ou reimplementar conforme necessidade.
+## Bot aliado (IMPLEMENTADO v1 — determinístico, sem ML)
+- `js/bot.js` (`Bot`) + `js/bot_operator.js` (`createColdWarOperatorMesh`, spec V2).
+- Spawnado por padrão ao lado do player (`?nobot` desliga). Segue o player (>3m anda,
+  >7m corre, >24m teleporta atrás), navega zonas via `_getNextZoneWaypoint` +
+  `resolveCollisions`, evita nuvens de gás tóxico.
+- Combate: alvo = zumbi `hasEnteredArena` mais próximo (<18m) com LOS limpa
+  (slab-test 2D vs `map.colliders`); atira 26dmg a cada 0.34s com tracer+`playAK47Shot`;
+  kill do bot dá +50 pts.
+- Squad: zumbis e cães miram no membro ALIVE mais próximo (`squadT` no loop principal).
+  Bot tem hp 120 → DOWNED (pose própria do operator) → player revive segurando [F]
+  3.5s perto (<2.2m). Player DOWNED: câmera 0.55, só pistola, crawl 1.8, bleedout 28s
+  (hits aceleram -2.5s), bot vem reanimar (canal 3.5s a <1.9m → hp 55%). Game over
+  quando squad todo DOWNED ou bleedout expira.
+- `js/recorder.js` (GameplayRecorder) criado mas NÃO conectado — telemetria/ML
+  seguem standby (Etapa 1/2). `getFloorHeight` da spec não existe no mapa revertido.
 
 ==================================================
 ARQUIVO: index.html
@@ -1171,6 +1177,214 @@ export function playAK47ReloadSound() {
     osc.start(now + c.t);
     osc.stop(now + c.t + 0.07);
   });
+}
+
+
+==================================================
+ARQUIVO: js/bot.js
+==================================================
+import * as THREE from 'three';
+import { createColdWarOperatorMesh } from './bot_operator.js';
+import { playAK47Shot } from './ak47.js';
+
+const _v = new THREE.Vector3();
+const _muzzle = new THREE.Vector3();
+const _aim = new THREE.Vector3();
+
+export class Bot {
+  constructor(scene, map, pos) {
+    this.op = createColdWarOperatorMesh();
+    this.root = this.op.root;
+    this.root.position.copy(pos);
+    scene.add(this.root);
+    this.scene = scene;
+    this.map = map;
+
+    this.status = 'ALIVE';
+    this.hp = 120;
+    this.maxHp = 120;
+    this.speed = 5.4;
+    this.damage = 26;
+    this.fireCd = 0;
+    this.reviveT = 0;
+    this.beingRevivedT = 0;
+    this.reviving = false;
+    this.moveSpd = 0;
+
+    this.tracers = [];
+    const tGeo = new THREE.BoxGeometry(0.018, 0.018, 1);
+    for (let i = 0; i < 6; i++) {
+      const m = new THREE.Mesh(tGeo, new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.9 }));
+      m.visible = false;
+      scene.add(m);
+      this.tracers.push({ m, t: 0 });
+    }
+  }
+
+  takeDamage(dmg, onDowned) {
+    if (this.status !== 'ALIVE') return;
+    this.hp -= dmg;
+    if (this.hp <= 0) {
+      this.hp = 0;
+      this.status = 'DOWNED';
+      this.op.state = 'DOWNED';
+      this.reviveT = 0;
+      this.beingRevivedT = 0;
+      if (onDowned) onDowned();
+    }
+  }
+
+  revive() {
+    this.status = 'ALIVE';
+    this.op.state = 'COMBAT';
+    this.hp = this.maxHp;
+    this.reviveT = 0;
+    this.beingRevivedT = 0;
+  }
+
+  _losClear(from, to) {
+    const dx = to.x - from.x, dz = to.z - from.z;
+    for (const b of this.map.colliders) {
+      const minX = b.minX + 0.06, maxX = b.maxX - 0.06;
+      const minZ = b.minZ + 0.06, maxZ = b.maxZ - 0.06;
+      let tmin = 0, tmax = 1, hit = true;
+      for (const [p0, d, mn, mx] of [[from.x, dx, minX, maxX], [from.z, dz, minZ, maxZ]]) {
+        if (Math.abs(d) < 1e-9) {
+          if (p0 < mn || p0 > mx) { hit = false; break; }
+        } else {
+          let t1 = (mn - p0) / d, t2 = (mx - p0) / d;
+          if (t1 > t2) { const tt = t1; t1 = t2; t2 = tt; }
+          tmin = Math.max(tmin, t1);
+          tmax = Math.min(tmax, t2);
+          if (tmin > tmax) { hit = false; break; }
+        }
+      }
+      if (hit) return false;
+    }
+    return true;
+  }
+
+  _navigate(dt, targetPos, speed) {
+    const bp = this.root.position;
+    let goal = targetPos;
+    const bz = this.map.getZoneAtPosition(bp);
+    const tz = this.map.getZoneAtPosition(targetPos);
+    if (bz !== tz) {
+      const wp = this.map._getNextZoneWaypoint(bz, tz);
+      if (wp) goal = wp;
+    }
+    _v.subVectors(goal, bp);
+    _v.y = 0;
+    const d = _v.length();
+    if (d > 0.08) {
+      _v.normalize();
+      bp.addScaledVector(_v, Math.min(speed * dt, d));
+      this.moveSpd = speed;
+    } else {
+      this.moveSpd = 0;
+    }
+    this.map.resolveCollisions(bp, 0.38);
+    return d;
+  }
+
+  _acquireTarget(zombies) {
+    const bp = this.root.position;
+    let best = null, bd = 18 * 18;
+    for (const z of zombies) {
+      if (z.dead || !z.hasEnteredArena) continue;
+      const zp = z.root.position;
+      const d2 = (zp.x - bp.x) ** 2 + (zp.z - bp.z) ** 2;
+      if (d2 < bd && this._losClear(bp, zp)) { best = z; bd = d2; }
+    }
+    return best;
+  }
+
+  _tracer(from, to) {
+    let tr = this.tracers.find(t => !t.m.visible) || this.tracers[0];
+    tr.t = 0.07;
+    tr.m.visible = true;
+    tr.m.material.opacity = 0.9;
+    tr.m.position.copy(from).add(to).multiplyScalar(0.5);
+    tr.m.lookAt(to);
+    tr.m.scale.set(1, 1, from.distanceTo(to));
+  }
+
+  _combat(dt, ctx) {
+    this.fireCd -= dt;
+    const t = this._acquireTarget(ctx.zombies);
+    if (!t) return;
+    const bp = this.root.position, zp = t.root.position;
+    this.root.rotation.y = Math.atan2(zp.x - bp.x, zp.z - bp.z);
+    if (this.fireCd > 0) return;
+    this.fireCd = 0.34;
+
+    this.op.triggerFire();
+    playAK47Shot();
+    const fx = Math.sin(this.root.rotation.y), fz = Math.cos(this.root.rotation.y);
+    _muzzle.set(bp.x + fx * 0.62, 1.28, bp.z + fz * 0.62);
+    _aim.set(zp.x, zp.y + 1.05, zp.z);
+    this._tracer(_muzzle, _aim);
+    const res = t.hit(this.damage, Math.random() < 0.18);
+    if (res === 'kill' && ctx.onBotKill) ctx.onBotKill(t);
+  }
+
+  update(dt, ctx) {
+    for (const tr of this.tracers) {
+      if (!tr.m.visible) continue;
+      tr.t -= dt;
+      tr.m.material.opacity = Math.max(0, tr.t / 0.07) * 0.9;
+      if (tr.t <= 0) tr.m.visible = false;
+    }
+
+    if (this.status !== 'ALIVE') {
+      this.op.updateAnimation(dt, 0);
+      return;
+    }
+
+    const bp = this.root.position;
+    const distP = bp.distanceTo(ctx.playerPos);
+    this.reviving = false;
+
+    for (const c of ctx.gasClouds || []) {
+      const dx = bp.x - c.position.x, dz = bp.z - c.position.z;
+      if (dx * dx + dz * dz < c.radius * c.radius) {
+        _v.set(dx, 0, dz).normalize();
+        this._navigate(dt, _aim.set(bp.x + _v.x * 4, 0, bp.z + _v.z * 4), this.speed);
+        this._combat(dt, ctx);
+        bp.y = 0;
+        this.op.updateAnimation(dt, this.moveSpd);
+        return;
+      }
+    }
+
+    if (ctx.playerDowned) {
+      const d = this._navigate(dt, ctx.playerPos, 6.4);
+      if (d < 1.9) {
+        this.reviving = true;
+        this.reviveT += dt;
+        if (this.reviveT >= 3.5) ctx.onRevivePlayer();
+      } else {
+        this.reviveT = Math.max(0, this.reviveT - dt * 2);
+      }
+      this._combat(dt, ctx);
+    } else {
+      this.reviveT = 0;
+      if (distP > 3.0) this._navigate(dt, ctx.playerPos, distP > 7 ? 7.2 : this.speed);
+      else this.moveSpd = 0;
+      this._combat(dt, ctx);
+    }
+
+    if (distP > 24) {
+      bp.set(
+        ctx.playerPos.x + Math.sin(ctx.playerYaw) * 2.2, 0,
+        ctx.playerPos.z + Math.cos(ctx.playerYaw) * 2.2
+      );
+      this.map.resolveCollisions(bp, 0.38);
+    }
+
+    bp.y = 0;
+    this.op.updateAnimation(dt, this.moveSpd);
+  }
 }
 
 
@@ -6368,6 +6582,7 @@ import { PackAPunchSystem } from './js/pap.js';
 import { ZombiesMapManager } from './js/map.js';
 import { playAK47Shot } from './js/ak47.js';
 import { createPlaguehound, ToxicGasManager } from './js/plaguehound.js';
+import { Bot } from './js/bot.js';
 
 // ---------- cena (crepúsculo — vibe CoD Zombies) ----------
 const scene = new THREE.Scene();
@@ -6440,6 +6655,7 @@ const player = {
   radius: 0.45,
   crouch: false, sprinting: false, onGround: true,
   perks: new Set(),
+  status: 'ALIVE', bleedT: 0,
 };
 
 // ---------- armas ----------
@@ -6464,17 +6680,36 @@ let recoilPitch = 0, regenWait = 0, regenTick = 0;
 // ---------- zumbis / rounds ----------
 const zombies = [];
 const toxicGas = new ToxicGasManager(scene);
+const onBotDowned = () => hud.announce('ALIADO CAIU — segure [F] perto dele', 2800);
+const bot = location.search.includes('nobot') ? null : new Bot(scene, map, new THREE.Vector3(1.6, 0, 13.8));
 let round = 0, toSpawn = 0, spawnTimer = 0, betweenT = 3, dogRound = false;
 
 function hurtPlayer(dmg) {
+  if (player.status === 'DEAD') return;
+  if (player.status === 'DOWNED') {
+    player.bleedT -= 2.5;
+    hud.damage();
+    return;
+  }
   player.hp -= dmg;
   regenWait = 4; regenTick = 0;
   hud.hp(player.hp, player.maxHp);
   hud.damage();
   if (player.hp <= 0) {
-    document.exitPointerLock();
-    hud.gameOver(round);
+    player.hp = 0;
+    player.status = 'DOWNED';
+    player.bleedT = 28;
+    hud.hp(0, player.maxHp);
+    switchWeapon('pistol');
+    hud.announce('VOCÊ CAIU — seu aliado vem te reanimar', 3000);
   }
+}
+
+function revivePlayer() {
+  player.status = 'ALIVE';
+  player.hp = Math.floor(player.maxHp * 0.55);
+  hud.hp(player.hp, player.maxHp);
+  hud.announce('REANIMADO', 1400);
 }
 
 function startRound(n) {
@@ -6620,7 +6855,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyR') tryReload();
   if (e.code === 'KeyX') vm && vm.inspect();
   const slot = weaponSlots[e.code];
-  if (slot && owned.has(slot)) switchWeapon(slot);
+  if (slot && owned.has(slot) && player.status === 'ALIVE') switchWeapon(slot);
 });
 
 function switchWeapon(id) {
@@ -6633,7 +6868,7 @@ function switchWeapon(id) {
 }
 const slotOrder = ['pistol', 'ffar', 'mp5', 'shotgun', 'xm4', 'ak47'];
 addEventListener('wheel', e => {
-  if (!document.pointerLockElement || !vm || vm.busy) return;
+  if (!document.pointerLockElement || !vm || vm.busy || player.status !== 'ALIVE') return;
   const list = slotOrder.filter(id => owned.has(id));
   const i = list.indexOf(current);
   switchWeapon(list[(i + (e.deltaY > 0 ? 1 : -1) + list.length) % list.length]);
@@ -6670,9 +6905,10 @@ if (location.search.includes('vm')) startEl.style.display = 'none';
 if (location.search.includes('papnear')) { map.unlockedZones.add('PAP_ROOM'); player.pos.set(0, 0, -15.2); player.yaw = 0; player.points = 50000; }
 window.__dbg = () => ({ pos: player.pos.toArray(), cam: camera.position.toArray(), hp: player.hp, hspd: Math.hypot(player.vel.x, player.vel.z), vely: player.vel.y, air: !player.onGround, takeoffMax: takeoffMaxSpeed, chain: jumpChain });
 window.__info = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geoms: renderer.info.memory.geometries, tex: renderer.info.memory.textures, progs: renderer.info.programs?.length, zombies: zombies.length, dogs: zombies.filter(z => z.isDog && !z.dead).length, gas: toxicGas.clouds.length });
-window.__hurt = (n = 20) => { player.hp -= n; regenWait = 4; regenTick = 0; hud.hp(player.hp, player.maxHp); };
+window.__hurt = (n = 20) => hurtPlayer(n);
 window.__killDogs = () => zombies.filter(z => z.isDog && !z.dead).forEach(z => z.hit(9999, false));
 window.__scene = scene;
+window.__bot = bot;
 let pendingPap = parseInt((location.search.match(/papup=(\d)/) || [])[1] || '0', 10);
 startEl.addEventListener('click', () => {
   if (player.hp <= 0) { toxicGas.clear(); location.reload(); return; }
@@ -6684,9 +6920,9 @@ document.addEventListener('pointerlockchange', () => {
 });
 
 // compra com F (tap = arma/perk, segurar = munição)
-let fHoldT = -1, fUsed = false;
+let fHoldT = -1, fUsed = false, reviveNear = false;
 addEventListener('keydown', e => { if (e.code === 'KeyF' && fHoldT < 0) { fHoldT = 0; fUsed = false; } });
-addEventListener('keyup', e => { if (e.code === 'KeyF') { if (!fUsed && fHoldT >= 0 && fHoldT < 0.55) tryBuy(false); fHoldT = -1; } });
+addEventListener('keyup', e => { if (e.code === 'KeyF') { if (!fUsed && fHoldT >= 0 && fHoldT < 0.55 && !reviveNear) tryBuy(false); fHoldT = -1; } });
 
 function tryReload() {
   const w = weapons[current];
@@ -6708,6 +6944,7 @@ function tryReload() {
 }
 
 function tryBuy(ammoOnly) {
+  if (player.status !== 'ALIVE') return;
   // caixa misteriosa: abre (950) ou pega a arma sorteada
   if (mbox.group.position.distanceTo(player.pos) < 3.2) {
     if (mbox.state === 'offer') {
@@ -6901,12 +7138,13 @@ function loop() {
     fpsAcc = 0; fpsN = 0; fpsT = 0;
   }
 
-  if ((document.pointerLockElement || location.search.includes('vm')) && player.hp > 0) {
+  if ((document.pointerLockElement || location.search.includes('vm')) && player.status !== 'DEAD') {
     // movimento
-    player.crouch = keys['KeyC'] || keys['ControlLeft'];
-    player.sprinting = keys['ShiftLeft'] && !player.crouch && !ads && landSlowT <= 0;
+    const downed = player.status === 'DOWNED';
+    player.crouch = (keys['KeyC'] || keys['ControlLeft']) && !downed;
+    player.sprinting = keys['ShiftLeft'] && !player.crouch && !ads && landSlowT <= 0 && !downed;
     landSlowT = Math.max(0, landSlowT - dt);
-    const spd = player.crouch ? 3.4 : player.sprinting ? 9.5 : 5.6;
+    const spd = downed ? 1.8 : player.crouch ? 3.4 : player.sprinting ? 9.5 : 5.6;
     const f = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
     const r = new THREE.Vector3(-f.z, 0, f.x);
     const wishDir = new THREE.Vector3();
@@ -6927,7 +7165,7 @@ function loop() {
 
     jumpCd = Math.max(0, jumpCd - dt);
     sinceLastLand += dt;
-    if (jumpPressed && player.onGround && jumpCd <= 0 && landSlowT <= 0) {
+    if (jumpPressed && player.onGround && jumpCd <= 0 && landSlowT <= 0 && !downed) {
       jumpChain = sinceLastLand < 0.85 ? Math.min(jumpChain + 1, 2) : 0;
       player.vel.y = 4.6 * [1, 0.68, 0.48][jumpChain];
       player.onGround = false;
@@ -6957,18 +7195,32 @@ function loop() {
       fireTimer = w.fireInterval;
     }
 
-    // F segurar = munição
-    if (fHoldT >= 0) {
+    // F segurar = munição / revive do aliado caído
+    reviveNear = !!(bot && bot.status === 'DOWNED' && player.status === 'ALIVE' && bot.root.position.distanceTo(player.pos) < 2.2);
+    if (reviveNear && fHoldT >= 0) {
+      bot.beingRevivedT += dt;
+      if (bot.beingRevivedT >= 3.5) { bot.revive(); hud.announce('ALIADO REANIMADO', 1600); }
+    } else if (fHoldT >= 0) {
       fHoldT += dt;
       if (fHoldT >= 0.55 && !fUsed) { fUsed = true; tryBuy(true); }
     }
+    if (!reviveNear && bot) bot.beingRevivedT = 0;
 
     // prompts
     let promptText = null;
+    if (reviveNear) {
+      promptText = bot.beingRevivedT > 0
+        ? `Reanimando aliado… ${Math.floor(bot.beingRevivedT / 3.5 * 100)}%`
+        : '[F] Reanimar Aliado (segurar)';
+    } else if (downed) {
+      promptText = bot && bot.reviving
+        ? `Aliado reanimando… ${Math.floor(bot.reviveT / 3.5 * 100)}%`
+        : `Aguardando aliado… ${Math.ceil(player.bleedT)}s`;
+    }
     // caixa misteriosa: só quando o jogador olha pra ela de perto
     _v1.subVectors(mbox.group.position, camera.position);
     const mboxDist = _v1.length();
-    if (mboxDist < 3.4) {
+    if (!promptText && mboxDist < 3.4) {
       _v1.normalize();
       camera.getWorldDirection(_v2);
       if (_v1.dot(_v2) > 0.8) {
@@ -7009,38 +7261,70 @@ function loop() {
     hud.prompt(promptText);
 
     // câmera
-    eyeH += ((player.crouch ? EYE.crouch : EYE.stand) - eyeH) * Math.min(1, dt * 10);
+    eyeH += ((downed ? 0.55 : player.crouch ? EYE.crouch : EYE.stand) - eyeH) * Math.min(1, dt * 10);
     recoilPitch *= Math.exp(-dt * 8);
     camera.position.set(player.pos.x, player.pos.y + eyeH, player.pos.z);
     camera.rotation.set(player.pitch + recoilPitch, player.yaw, 0, 'YXZ');
     camera.fov += ((ads ? 56 : 75) - camera.fov) * Math.min(1, dt * 11);
     camera.updateProjectionMatrix();
 
-    // zumbis/cães: mapa guia navegação (janela → tábuas → zonas); update cuida de ataque/animação
+    // zumbis/cães: miram no membro ALIVE mais próximo do squad
+    const squadT = [];
+    if (player.status === 'ALIVE') squadT.push({ pos: player.pos, hurt: hurtPlayer });
+    if (bot && bot.status === 'ALIVE') squadT.push({ pos: bot.root.position, hurt: d => bot.takeDamage(d, onBotDowned) });
     for (let i = zombies.length - 1; i >= 0; i--) {
       const z = zombies[i];
-      if (!z.dead) map.moveZombie(z, player.pos, z.speed, dt);
+      let tgt = squadT[0];
+      if (squadT.length > 1) {
+        const zp = z.root.position;
+        const dP = (zp.x - player.pos.x) ** 2 + (zp.z - player.pos.z) ** 2;
+        const dB = (zp.x - bot.root.position.x) ** 2 + (zp.z - bot.root.position.z) ** 2;
+        if (dB < dP) tgt = squadT[1];
+      }
+      if (!z.dead && tgt) map.moveZombie(z, tgt.pos, z.speed, dt);
       let alive;
       if (z.isDog) {
         alive = !z.dead;
         if (alive) {
           z.updateAnimation(dt, true);
-          const dxd = player.pos.x - z.root.position.x, dzd = player.pos.z - z.root.position.z;
-          const dd = Math.hypot(dxd, dzd), ddy = Math.abs(player.pos.y - z.root.position.y);
-          if (z.hasEnteredArena && dd < 1.45 && ddy < 1.35) {
-            z.attackCooldown -= dt;
-            if (z.attackCooldown <= 0) { z.attackCooldown = 0.9; z.triggerAttack(); hurtPlayer(z.damage); }
+          if (tgt) {
+            const dxd = tgt.pos.x - z.root.position.x, dzd = tgt.pos.z - z.root.position.z;
+            const dd = Math.hypot(dxd, dzd), ddy = Math.abs(tgt.pos.y - z.root.position.y);
+            if (z.hasEnteredArena && dd < 1.45 && ddy < 1.35) {
+              z.attackCooldown -= dt;
+              if (z.attackCooldown <= 0) { z.attackCooldown = 0.9; z.triggerAttack(); tgt.hurt(z.damage); }
+            }
           }
         }
       } else {
-        alive = z.update(dt, player.pos, hurtPlayer);
+        alive = z.update(dt, tgt ? tgt.pos : player.pos, tgt ? tgt.hurt : () => {});
       }
       if (!alive) zombies.splice(i, 1);
     }
     toxicGas.update(dt, player.pos, hurtPlayer);
+    if (bot) {
+      bot.update(dt, {
+        playerPos: player.pos, playerYaw: player.yaw,
+        playerDowned: player.status === 'DOWNED',
+        zombies, gasClouds: toxicGas.clouds,
+        onRevivePlayer: revivePlayer,
+        onBotKill: () => { player.points += 50; hud.points(player.points); },
+      });
+      if (bot.status === 'ALIVE') toxicGas.update(dt, bot.root.position, d => bot.takeDamage(d, onBotDowned));
+    }
+
+    // sangramento do DOWNED + fim de jogo (squad wipe ou bleedout)
+    if (player.status === 'DOWNED') {
+      player.bleedT -= dt;
+      if (player.bleedT <= 0 || !bot || bot.status !== 'ALIVE') {
+        player.status = 'DEAD';
+        document.exitPointerLock();
+        hud.gameOver(round);
+      }
+    }
 
     // regen de vida: após 4s sem dano, recupera +10 a cada 0.9s
-    if (player.hp < player.maxHp) {
+    if (player.status === 'ALIVE' && player.hp < player.maxHp) {
       regenWait -= dt;
       if (regenWait <= 0) {
         regenTick += dt;

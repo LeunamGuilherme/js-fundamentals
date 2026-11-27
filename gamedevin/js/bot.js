@@ -73,7 +73,10 @@ export class Bot {
       scene.add(m);
       this.tracers.push({ m, t: 0 });
     }
-    this.setWeapon('ak47');
+    this.baseDamage = 26;
+    this.papLevel = 0;
+    this.interactT = 0;
+    this.setWeapon('pistol');
   }
 
   setWeapon(id) {
@@ -184,6 +187,49 @@ export class Bot {
     return best;
   }
 
+  _interact(ctx) {
+    const sh = ctx.shop;
+    if (!sh) return;
+    const bp = this.root.position;
+    for (const d of sh.doors) {
+      if (d.isOpen || bp.distanceTo(d.position) >= 3.0) continue;
+      if (sh.tryDoor(d)) { sh.announce(`ALIADO COMPROU ${d.label.toUpperCase()}`); return; }
+    }
+    const ORDER = { pistol: 0, shotgun: 1, mp5: 2, xm4: 3, ffar: 4, ak47: 5 };
+    for (const wb of sh.wallBuys) {
+      if (bp.distanceTo(wb.position) >= 2.8) continue;
+      const wid = sh.buyToWeapon[wb.weaponId];
+      if (wid && (ORDER[wid] || 0) > (ORDER[this.weaponId] || 0) && sh.points() >= wb.cost + 400) {
+        sh.spend(wb.cost);
+        this.setWeapon(wid);
+        this.papLevel = 0;
+        this.damage = this.baseDamage;
+        sh.announce(`ALIADO COMPROU ${wb.weaponName.toUpperCase()}`);
+        return;
+      }
+    }
+    for (const pm of sh.perks) {
+      if (bp.distanceTo(pm.group.position) >= 2.6 || sh.playerHasPerk(pm.id)) continue;
+      if (sh.points() >= pm.price + 400) {
+        sh.spend(pm.price);
+        sh.givePerk(pm);
+        sh.announce(`ALIADO COMPROU ${pm.name.toUpperCase()}`);
+        return;
+      }
+    }
+    if (sh.papSys && this.papLevel < 3 && bp.distanceTo(sh.papPos) < 3.0) {
+      const next = sh.papSys.tiers[this.papLevel + 1];
+      if (next && sh.points() >= next.cost + 400) {
+        sh.spend(next.cost);
+        this.papLevel = next.tier;
+        this.damage = this.baseDamage * next.damageMult;
+        for (const tr of this.tracers) tr.m.material.color.setHex(next.tracerColor);
+        if (this.op.weapon) sh.papSys.applyCamoToWeapon(this.op.weapon, this.papLevel);
+        sh.announce(`ALIADO: ${next.name}`);
+      }
+    }
+  }
+
   _tracer(from, to) {
     let tr = this.tracers.find(t => !t.m.visible) || this.tracers[0];
     tr.t = 0.07;
@@ -233,6 +279,12 @@ export class Bot {
 
     const bp = this.root.position;
     this.reviving = false;
+
+    this.interactT -= dt;
+    if (this.interactT <= 0) {
+      this.interactT = 0.4;
+      this._interact(ctx);
+    }
 
     for (const c of ctx.gasClouds || []) {
       const dx = bp.x - c.position.x, dz = bp.z - c.position.z;

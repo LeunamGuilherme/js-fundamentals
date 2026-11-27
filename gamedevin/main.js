@@ -361,7 +361,7 @@ document.addEventListener('pointerlockchange', () => {
 });
 
 // compra com F (tap = arma/perk, segurar = munição)
-let fHoldT = -1, fUsed = false, reviveNear = false, lastAllySec = -1;
+let fHoldT = -1, fUsed = false, reviveNear = false, lastAllySec = -1, lastBotHp = -2;
 addEventListener('keydown', e => { if (e.code === 'KeyF' && fHoldT < 0) { fHoldT = 0; fUsed = false; } });
 addEventListener('keyup', e => { if (e.code === 'KeyF') { if (!fUsed && fHoldT >= 0 && fHoldT < 0.55 && !reviveNear) tryBuy(false); fHoldT = -1; } });
 
@@ -755,6 +755,20 @@ function loop() {
         zombies, gasClouds: toxicGas.clouds,
         onRevivePlayer: revivePlayer,
         onBotKill: () => { player.points += 50; hud.points(player.points); },
+        shop: {
+          points: () => player.points,
+          spend: c => { player.points -= c; hud.points(player.points); },
+          announce: t => hud.announce(t, 1400),
+          doors: map.doors,
+          tryDoor: d => map.tryOpenDoor(d, player.points, c => { player.points -= c; hud.points(player.points); }),
+          perks: perkMachines,
+          playerHasPerk: id => player.perks.has(id),
+          givePerk: pm => { player.perks.add(pm.id); applyPerk(pm.id, player, weapons); hud.perk(pm.icon, pm.color); },
+          wallBuys: map.wallBuys,
+          buyToWeapon,
+          papPos: papMachine.position,
+          papSys,
+        },
       });
       if (bot.status === 'ALIVE') toxicGas.update(dt, bot.root.position, d => bot.takeDamage(d, onBotDowned));
     }
@@ -766,6 +780,8 @@ function loop() {
     }
     const allySec = bot && bot.status === 'DOWNED' ? Math.max(0, Math.ceil(bot.bleedT)) : -1;
     if (allySec !== lastAllySec) { lastAllySec = allySec; hud.allyDown(allySec >= 0 ? allySec : null); }
+    const bhp = bot && bot.status !== 'DEAD' ? Math.ceil(bot.hp) : -1;
+    if (bhp !== lastBotHp) { lastBotHp = bhp; hud.botHp(bot ? bot.hp : 0, bot ? bot.maxHp : 120, bhp >= 0); }
 
     // sangramento do DOWNED + fim de jogo (squad wipe ou bleedout)
     if (player.status === 'DOWNED') {

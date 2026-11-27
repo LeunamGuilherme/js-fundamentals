@@ -1,4 +1,4 @@
-SNAPSHOT DO PROJETO — 27/11/2026, 14:58:25
+SNAPSHOT DO PROJETO — 27/11/2026, 15:14:38
 
 # CONTEXTO ATUAL DO PROJETO (para o Gemini se situar)
 
@@ -114,11 +114,16 @@ ARQUIVO: index.html
   #hp { font-size: 15px; margin-top: 2px; color: #ff6b6b; font-weight: 600; }
   #hpbar { width: 150px; height: 5px; background: #333; margin-top: 5px; border-radius: 2px; overflow: hidden; }
   #hpbar > div { height: 100%; background: linear-gradient(90deg,#ff5252,#ff8a65); transition: width .15s; }
+  #botwrap { display: flex; align-items: center; gap: 6px; margin-top: 7px; }
+  #botlbl { font-size: 11px; color: #7dff3b; font-weight: 700; letter-spacing: 1px; }
+  #botbar { width: 110px; height: 4px; background: #333; border-radius: 2px; overflow: hidden; }
+  #botbar > div { height: 100%; background: linear-gradient(90deg,#3ddc5f,#7dffb0); transition: width .15s; }
+  #bothp { font-size: 12px; color: #a9ffb9; font-weight: 600; }
   #bottomright { position: absolute; right: 30px; bottom: 22px; text-align: right; color: #fff; text-shadow: 0 1px 3px #000; }
   #gunname { font-size: 13px; letter-spacing: 3px; color: #aab; text-transform: uppercase; }
   #ammo { font-size: 42px; font-weight: 800; }
   #ammo small { font-size: 20px; color: #99a; }
-  #round { position: absolute; left: 30px; bottom: 118px; font-size: 64px; font-weight: 900; color: #b33; text-shadow: 0 0 14px #000; }
+  #round { position: absolute; right: 30px; top: 20px; font-size: 26px; font-weight: 900; color: #b33; text-shadow: 0 0 10px #000; }
   #powerup {
     position: absolute; left: 50%; bottom: 100px; transform: translateX(-50%);
     display: none; align-items: center; gap: 10px; color: #2bff5a;
@@ -187,6 +192,7 @@ ARQUIVO: index.html
     <div id="points">500</div>
     <div id="hpbar"><div style="width:100%"></div></div>
     <div id="hp">100</div>
+    <div id="botwrap"><span id="botlbl">ALIADO</span><div id="botbar"><div style="width:100%"></div></div><span id="bothp">120</span></div>
   </div>
   <div id="perks"></div>
   <div id="bottomright">
@@ -1276,7 +1282,10 @@ export class Bot {
       scene.add(m);
       this.tracers.push({ m, t: 0 });
     }
-    this.setWeapon('ak47');
+    this.baseDamage = 26;
+    this.papLevel = 0;
+    this.interactT = 0;
+    this.setWeapon('pistol');
   }
 
   setWeapon(id) {
@@ -1387,6 +1396,49 @@ export class Bot {
     return best;
   }
 
+  _interact(ctx) {
+    const sh = ctx.shop;
+    if (!sh) return;
+    const bp = this.root.position;
+    for (const d of sh.doors) {
+      if (d.isOpen || bp.distanceTo(d.position) >= 3.0) continue;
+      if (sh.tryDoor(d)) { sh.announce(`ALIADO COMPROU ${d.label.toUpperCase()}`); return; }
+    }
+    const ORDER = { pistol: 0, shotgun: 1, mp5: 2, xm4: 3, ffar: 4, ak47: 5 };
+    for (const wb of sh.wallBuys) {
+      if (bp.distanceTo(wb.position) >= 2.8) continue;
+      const wid = sh.buyToWeapon[wb.weaponId];
+      if (wid && (ORDER[wid] || 0) > (ORDER[this.weaponId] || 0) && sh.points() >= wb.cost + 400) {
+        sh.spend(wb.cost);
+        this.setWeapon(wid);
+        this.papLevel = 0;
+        this.damage = this.baseDamage;
+        sh.announce(`ALIADO COMPROU ${wb.weaponName.toUpperCase()}`);
+        return;
+      }
+    }
+    for (const pm of sh.perks) {
+      if (bp.distanceTo(pm.group.position) >= 2.6 || sh.playerHasPerk(pm.id)) continue;
+      if (sh.points() >= pm.price + 400) {
+        sh.spend(pm.price);
+        sh.givePerk(pm);
+        sh.announce(`ALIADO COMPROU ${pm.name.toUpperCase()}`);
+        return;
+      }
+    }
+    if (sh.papSys && this.papLevel < 3 && bp.distanceTo(sh.papPos) < 3.0) {
+      const next = sh.papSys.tiers[this.papLevel + 1];
+      if (next && sh.points() >= next.cost + 400) {
+        sh.spend(next.cost);
+        this.papLevel = next.tier;
+        this.damage = this.baseDamage * next.damageMult;
+        for (const tr of this.tracers) tr.m.material.color.setHex(next.tracerColor);
+        if (this.op.weapon) sh.papSys.applyCamoToWeapon(this.op.weapon, this.papLevel);
+        sh.announce(`ALIADO: ${next.name}`);
+      }
+    }
+  }
+
   _tracer(from, to) {
     let tr = this.tracers.find(t => !t.m.visible) || this.tracers[0];
     tr.t = 0.07;
@@ -1436,6 +1488,12 @@ export class Bot {
 
     const bp = this.root.position;
     this.reviving = false;
+
+    this.interactT -= dt;
+    if (this.interactT <= 0) {
+      this.interactT = 0.4;
+      this._interact(ctx);
+    }
 
     for (const c of ctx.gasClouds || []) {
       const dx = bp.x - c.position.x, dz = bp.z - c.position.z;
@@ -1896,6 +1954,14 @@ export const hud = {
     const p = $('prompt');
     if (text) { p.textContent = text; p.style.display = 'block'; }
     else p.style.display = 'none';
+  },
+  botHp(hp, max, visible = true) {
+    const w = $('botwrap');
+    if (!w) return;
+    if (!visible) { w.style.display = 'none'; return; }
+    w.style.display = 'flex';
+    $('botbar').firstElementChild.style.width = `${Math.max(0, (hp / max) * 100)}%`;
+    $('bothp').textContent = Math.ceil(hp);
   },
   allyDown(secs) {
     const d = $('allydown');
@@ -7027,6 +7093,19 @@ window.__hurt = (n = 20) => hurtPlayer(n);
 window.__killDogs = () => zombies.filter(z => z.isDog && !z.dead).forEach(z => z.hit(9999, false));
 window.__scene = scene;
 window.__bot = bot;
+window.__shoot = shoot;
+window.__player = player;
+window.__z = zombies;
+window.__rayTest = () => {
+  camera.getWorldDirection(_dir);
+  raycaster.set(camera.getWorldPosition(new THREE.Vector3()), _dir);
+  raycaster.far = 120;
+  const targets = zombies.filter(z => !z.dead).map(z => z.root);
+  targets.push(map.mapGroup);
+  return raycaster.intersectObjects(targets, true).slice(0, 6).map(h => ({
+    d: +h.distance.toFixed(2), n: h.object.name || h.object.type, z: !!h.object.userData.zombie, vis: h.object.visible,
+  }));
+};
 let pendingPap = parseInt((location.search.match(/papup=(\d)/) || [])[1] || '0', 10);
 startEl.addEventListener('click', () => {
   if (player.hp <= 0) { toxicGas.clear(); location.reload(); return; }
@@ -7038,7 +7117,7 @@ document.addEventListener('pointerlockchange', () => {
 });
 
 // compra com F (tap = arma/perk, segurar = munição)
-let fHoldT = -1, fUsed = false, reviveNear = false, lastAllySec = -1;
+let fHoldT = -1, fUsed = false, reviveNear = false, lastAllySec = -1, lastBotHp = -2;
 addEventListener('keydown', e => { if (e.code === 'KeyF' && fHoldT < 0) { fHoldT = 0; fUsed = false; } });
 addEventListener('keyup', e => { if (e.code === 'KeyF') { if (!fUsed && fHoldT >= 0 && fHoldT < 0.55 && !reviveNear) tryBuy(false); fHoldT = -1; } });
 
@@ -7191,9 +7270,12 @@ function shoot() {
     _dir.normalize();
     raycaster.set(camera.getWorldPosition(new THREE.Vector3()), _dir);
     raycaster.far = 120;
-    const hits = raycaster.intersectObjects(zombies.filter(z => !z.dead).map(z => z.root), true);
-    if (hits.length) {
-      const h = hits[0];
+    const targets = zombies.filter(z => !z.dead).map(z => z.root);
+    targets.push(map.mapGroup);
+    const hits = raycaster.intersectObjects(targets, true);
+    let h = null;
+    for (const hit of hits) { if (hit.object.visible) { h = hit; break; } }
+    if (h) {
       const z = h.object.userData.zombie;
       if (z) {
         const isHead = h.point.y > z.root.position.y + 1.5;
@@ -7429,6 +7511,20 @@ function loop() {
         zombies, gasClouds: toxicGas.clouds,
         onRevivePlayer: revivePlayer,
         onBotKill: () => { player.points += 50; hud.points(player.points); },
+        shop: {
+          points: () => player.points,
+          spend: c => { player.points -= c; hud.points(player.points); },
+          announce: t => hud.announce(t, 1400),
+          doors: map.doors,
+          tryDoor: d => map.tryOpenDoor(d, player.points, c => { player.points -= c; hud.points(player.points); }),
+          perks: perkMachines,
+          playerHasPerk: id => player.perks.has(id),
+          givePerk: pm => { player.perks.add(pm.id); applyPerk(pm.id, player, weapons); hud.perk(pm.icon, pm.color); },
+          wallBuys: map.wallBuys,
+          buyToWeapon,
+          papPos: papMachine.position,
+          papSys,
+        },
       });
       if (bot.status === 'ALIVE') toxicGas.update(dt, bot.root.position, d => bot.takeDamage(d, onBotDowned));
     }
@@ -7440,6 +7536,8 @@ function loop() {
     }
     const allySec = bot && bot.status === 'DOWNED' ? Math.max(0, Math.ceil(bot.bleedT)) : -1;
     if (allySec !== lastAllySec) { lastAllySec = allySec; hud.allyDown(allySec >= 0 ? allySec : null); }
+    const bhp = bot && bot.status !== 'DEAD' ? Math.ceil(bot.hp) : -1;
+    if (bhp !== lastBotHp) { lastBotHp = bhp; hud.botHp(bot ? bot.hp : 0, bot ? bot.maxHp : 120, bhp >= 0); }
 
     // sangramento do DOWNED + fim de jogo (squad wipe ou bleedout)
     if (player.status === 'DOWNED') {

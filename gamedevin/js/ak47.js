@@ -922,7 +922,7 @@ export const AK47_CONFIG = {
   hipPosition: new THREE.Vector3(0.128, -0.078, -0.335),
   hipRotation: new THREE.Euler(0.018, 0.05, 0.10),
 
-  adsPosition: new THREE.Vector3(0.0, -0.0562, -0.172),
+  adsPosition: new THREE.Vector3(0.0, -0.0535, -0.375),
   adsRotation: new THREE.Euler(0.0, 0.0, 0.0),
 
   inspectPosition: new THREE.Vector3(0.04, -0.04, -0.24),

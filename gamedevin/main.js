@@ -345,6 +345,7 @@ window.__pu = spawnPowerup;
 window.__spawn = spawnZombie;
 window.__map = map;
 window.__cam = camera;
+window.__setAds = v => { ads = !!v; hud.ads(ads); };
 window.__rayTest = () => {
   camera.getWorldDirection(_dir);
   raycaster.set(camera.getWorldPosition(new THREE.Vector3()), _dir);

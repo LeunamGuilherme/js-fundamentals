@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { hud } from './js/hud.js';
 import { createViewModel } from './js/viewmodel.js';
 import { Zombie } from './js/zombie.js';
-import { makeMysteryBox } from './js/machines.js';
-import { applyPerk } from './js/perks.js';
+import { makePerkMachine, makeMysteryBox } from './js/machines.js';
+import { PERKS, applyPerk } from './js/perks.js';
 import { PackAPunchSystem } from './js/pap.js';
 import { ZombiesMapManager } from './js/map.js';
 import { playAK47Shot } from './js/ak47.js';
@@ -34,18 +34,27 @@ const obstacles = []; // AABBs extras {min:Vector3,max:Vector3} — mobília for
 // ---------- compras ----------
 // caixa misteriosa na âncora da calçada oeste
 const mbox = makeMysteryBox(scene, {
-  pos: [map.anchors.mysteryBox.x, 0, map.anchors.mysteryBox.z], price: 950,
+  pos: [map.anchors.mysteryBox.x, 0.08, map.anchors.mysteryBox.z],
+  price: 950,
   items: [
     { id: 'shotgun', name: 'OLYMPIA' },
     { id: 'xm4', name: 'XM4' },
     { id: 'mp5', name: 'MP5 SD' },
     { id: 'ffar', name: 'FFAR 1' },
-    { id: 'ak47', name: 'AK-47' },
     { id: 'pistol', name: 'GLOCK 19X' },
   ],
 });
-obstacles.push({ min: new THREE.Vector3(-6.7, 0, -16.55), max: new THREE.Vector3(-4.9, 0.95, -15.45) });
-const perkMachines = []; // perks entram com os lotes nas próximas etapas
+obstacles.push({
+  min: new THREE.Vector3(map.anchors.mysteryBox.x - 0.5, 0, map.anchors.mysteryBox.z - 0.9),
+  max: new THREE.Vector3(map.anchors.mysteryBox.x + 0.5, 0.95, map.anchors.mysteryBox.z + 0.9),
+});
+
+// Perks provisórios na calçada (serão movidos para Delegacia / Farmácia / Casas depois)
+const perkMachines = [
+  makePerkMachine(scene, { pos: [6.4, 1.23, 4], rotY: -Math.PI / 2, id: 'jugg', ...PERKS.jugg }),
+  makePerkMachine(scene, { pos: [-6.4, 1.23, -6], rotY: Math.PI / 2, id: 'cola', ...PERKS.cola }),
+  makePerkMachine(scene, { pos: [6.4, 1.23, -26], rotY: -Math.PI / 2, id: 'tap', ...PERKS.tap }),
+];
 
 // Pack-a-Punch: STANDBY — sistema carregado, máquina fora da cena (âncora 0,-50,0)
 const papSys = new PackAPunchSystem();

@@ -1,192 +1,238 @@
 import * as THREE from 'three';
 
-function createPixelGridTexture(w, h, drawFn) {
+function createKnitBalaclavaTexture() {
   const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
+  canvas.width = 128;
+  canvas.height = 128;
   const ctx = canvas.getContext('2d');
-  drawFn(ctx, w, h);
+
+  ctx.fillStyle = '#535e3c';
+  ctx.fillRect(0, 0, 128, 128);
+
+  for (let y = 0; y < 128; y += 2) {
+    for (let x = 0; x < 128; x += 2) {
+      const idx = (x + y) / 2;
+      if (idx % 3 === 0) ctx.fillStyle = 'rgba(116, 130, 82, 0.24)';
+      else if (idx % 3 === 1) ctx.fillStyle = 'rgba(34, 40, 24, 0.28)';
+      else ctx.fillStyle = 'rgba(72, 82, 52, 0.16)';
+      ctx.fillRect(x, y, 2, 2);
+    }
+  }
+
+  ctx.strokeStyle = 'rgba(24, 28, 18, 0.45)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(1, 1, 126, 126);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.magFilter = THREE.NearestFilter;
   tex.minFilter = THREE.NearestFilter;
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
   return tex;
 }
 
-function createBalaclavaPixelTex() {
-  return createPixelGridTexture(32, 32, (ctx) => {
-    ctx.fillStyle = '#5c6638';
-    ctx.fillRect(0, 0, 32, 32);
+function createTacticalFabricTexture(baseHex, midHex, darkHex) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
 
-    for (let y = 0; y < 32; y += 2) {
-      for (let x = 0; x < 32; x += 2) {
-        const n = ((x * 7 + y * 13) % 11);
-        if (n < 2) ctx.fillStyle = '#6c7742';
-        else if (n < 4) ctx.fillStyle = '#4c552d';
-        else ctx.fillStyle = '#5c6638';
-        ctx.fillRect(x, y, 2, 2);
-      }
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, 128, 128);
+
+  for (let y = 0; y < 128; y += 4) {
+    for (let x = 0; x < 128; x += 4) {
+      const h = (x * 17 + y * 31) % 11;
+      if (h < 3) ctx.fillStyle = darkHex;
+      else if (h < 6) ctx.fillStyle = midHex;
+      else continue;
+      ctx.fillRect(x, y, 4, 4);
     }
+  }
 
-    ctx.fillStyle = '#262b17';
-    ctx.fillRect(0, 0, 32, 2);
-    ctx.fillRect(0, 30, 32, 2);
-    ctx.fillRect(0, 0, 2, 32);
-    ctx.fillRect(30, 0, 2, 32);
-  });
-}
+  ctx.strokeStyle = 'rgba(15, 17, 20, 0.42)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(1, 1, 126, 126);
 
-function createCamoPixelTex(baseHex, lightHex, darkHex, borderHex) {
-  return createPixelGridTexture(32, 32, (ctx) => {
-    ctx.fillStyle = baseHex;
-    ctx.fillRect(0, 0, 32, 32);
-
-    const patches = [
-      [3, 4, 8, 5, lightHex],
-      [16, 6, 9, 6, darkHex],
-      [7, 15, 10, 5, lightHex],
-      [20, 17, 7, 7, darkHex],
-      [4, 23, 9, 5, darkHex],
-    ];
-    for (const [px, py, pw, ph, col] of patches) {
-      ctx.fillStyle = col;
-      ctx.fillRect(px, py, pw, ph);
-    }
-
-    ctx.fillStyle = borderHex;
-    ctx.fillRect(0, 0, 32, 2);
-    ctx.fillRect(0, 30, 32, 2);
-    ctx.fillRect(0, 0, 2, 32);
-    ctx.fillRect(30, 0, 2, 32);
-  });
-}
-
-function createSolidPixelTex(fillHex, shadeHex, borderHex) {
-  return createPixelGridTexture(24, 24, (ctx) => {
-    ctx.fillStyle = fillHex;
-    ctx.fillRect(0, 0, 24, 24);
-    ctx.fillStyle = shadeHex;
-    ctx.fillRect(2, 18, 20, 4);
-    ctx.fillStyle = borderHex;
-    ctx.fillRect(0, 0, 24, 2);
-    ctx.fillRect(0, 22, 24, 2);
-    ctx.fillRect(0, 0, 2, 24);
-    ctx.fillRect(22, 0, 2, 24);
-  });
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
 export function createColdWarOperatorMesh(options = {}) {
   const root = new THREE.Group();
-  root.name = options.name || 'BotOperator_PixelColdWar';
+  root.name = options.name || 'BotOperator_ColdWar';
 
   const balaclavaMat = new THREE.MeshStandardMaterial({
-    map: createBalaclavaPixelTex(),
+    map: createKnitBalaclavaTexture(),
     roughness: 0.88,
   });
   const jacketMat = new THREE.MeshStandardMaterial({
-    map: createCamoPixelTex('#31363c', '#3c424a', '#22262b', '#14171a'),
-    roughness: 0.85,
-  });
-  const pantsMat = new THREE.MeshStandardMaterial({
-    map: createCamoPixelTex('#3d423b', '#495046', '#2b2f29', '#161915'),
-    roughness: 0.88,
-  });
-  const oliveRigMat = new THREE.MeshStandardMaterial({
-    map: createCamoPixelTex('#626c3b', '#748046', '#4a522b', '#222713'),
+    map: createTacticalFabricTexture('#2c3036', '#373c44', '#1d2024'),
     roughness: 0.82,
   });
-  const gloveMat = new THREE.MeshStandardMaterial({
-    map: createSolidPixelTex('#586235', '#424a26', '#1e2211'),
+  const pantsMat = new THREE.MeshStandardMaterial({
+    map: createTacticalFabricTexture('#353940', '#424750', '#23262b'),
     roughness: 0.85,
   });
-  const skinMat = new THREE.MeshStandardMaterial({
-    map: createSolidPixelTex('#c99474', '#a87456', '#4d2f1e'),
-    roughness: 0.72,
+  const oliveRigMat = new THREE.MeshStandardMaterial({
+    map: createTacticalFabricTexture('#586340', '#69764d', '#3e462c'),
+    roughness: 0.78,
   });
-  const bootMat = new THREE.MeshStandardMaterial({
-    map: createSolidPixelTex('#1b1e23', '#121418', '#090a0c'),
-    roughness: 0.8,
-  });
+  const strapMat = new THREE.MeshStandardMaterial({ color: 0x3b422b, roughness: 0.8 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xc49473, roughness: 0.65 });
+  const bootMat = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.75 });
+  const buckleMat = new THREE.MeshStandardMaterial({ color: 0x8b949e, roughness: 0.35, metalness: 0.65 });
 
+  // =========================================================
+  // 1. QUADRIL E CINTURÃO TÁTICO (Y = 0.94)
+  // =========================================================
   const pelvisGroup = new THREE.Group();
   pelvisGroup.position.set(0, 0.94, 0);
   root.add(pelvisGroup);
 
-  const pelvisMesh = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.16, 0.24), pantsMat);
+  const pelvisMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.165, 0.15, 10), pantsMat);
+  pelvisMesh.scale.set(1.0, 1.0, 0.68);
   pelvisGroup.add(pelvisMesh);
 
-  const belt = new THREE.Mesh(new THREE.BoxGeometry(0.39, 0.06, 0.26), oliveRigMat);
+  const belt = new THREE.Mesh(new THREE.BoxGeometry(0.355, 0.052, 0.235), strapMat);
   belt.position.set(0, 0.04, 0);
   pelvisGroup.add(belt);
 
+  const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.058, 0.022), buckleMat);
+  buckle.position.set(0, 0.04, 0.118);
+  pelvisGroup.add(buckle);
+
+  const sidePouch = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.12, 0.11), oliveRigMat);
+  sidePouch.position.set(0.19, -0.01, 0.02);
+  pelvisGroup.add(sidePouch);
+
+  // =========================================================
+  // 2. TRONCO, JAQUETA CARVÃO E COLETE VERDE-OLIVA
+  // =========================================================
   const torsoGroup = new THREE.Group();
   torsoGroup.position.set(0, 0.08, 0);
   pelvisGroup.add(torsoGroup);
 
-  const torsoMesh = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.48, 0.25), jacketMat);
-  torsoMesh.position.set(0, 0.24, 0);
+  const torsoMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.195, 0.172, 0.47, 10), jacketMat);
+  torsoMesh.scale.set(1.0, 1.0, 0.64);
+  torsoMesh.position.set(0, 0.235, 0);
   torsoGroup.add(torsoMesh);
 
-  const collar = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.08, 0.22), balaclavaMat);
-  collar.position.set(0, 0.49, 0);
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.098, 0.112, 0.075, 12), jacketMat);
+  collar.position.set(0, 0.485, 0);
   torsoGroup.add(collar);
 
-  const vestBody = new THREE.Mesh(new THREE.BoxGeometry(0.43, 0.36, 0.29), oliveRigMat);
-  vestBody.position.set(0, 0.21, 0.005);
+  const vestBody = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.184, 0.35, 10), oliveRigMat);
+  vestBody.scale.set(1.0, 1.0, 0.69);
+  vestBody.position.set(0, 0.21, 0.004);
   torsoGroup.add(vestBody);
 
-  [-0.135, -0.045, 0.045, 0.135].forEach((mx) => {
-    const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.076, 0.15, 0.065), oliveRigMat);
-    pouch.position.set(mx, 0.16, 0.165);
-    torsoGroup.add(pouch);
+  [-0.115, 0.115].forEach((sx) => {
+    const shoulderStrap = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.135, 0.24), strapMat);
+    shoulderStrap.position.set(sx, 0.42, 0);
+    torsoGroup.add(shoulderStrap);
   });
 
-  const backpack = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.34, 0.15), oliveRigMat);
-  backpack.position.set(0, 0.24, -0.195);
+  [-0.125, -0.042, 0.042, 0.125].forEach((mx) => {
+    const magPouch = new THREE.Mesh(new THREE.BoxGeometry(0.066, 0.14, 0.048), oliveRigMat);
+    magPouch.position.set(mx, 0.16, 0.145);
+    torsoGroup.add(magPouch);
+
+    const pouchFlap = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.038, 0.052), strapMat);
+    pouchFlap.position.set(mx, 0.215, 0.147);
+    torsoGroup.add(pouchFlap);
+  });
+
+  const backpack = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.32, 0.12), oliveRigMat);
+  backpack.position.set(0, 0.24, -0.175);
   torsoGroup.add(backpack);
 
+  // =========================================================
+  // 3. CABEÇA COM BALACLAVA VERDE-OLIVA
+  // =========================================================
   const headGroup = new THREE.Group();
-  headGroup.position.set(0, 0.52, 0);
+  headGroup.position.set(0, 0.515, 0);
   torsoGroup.add(headGroup);
 
-  const skull = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.26, 0.24), balaclavaMat);
-  skull.position.set(0, 0.15, 0.005);
+  const neckCover = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.090, 0.085, 12), balaclavaMat);
+  neckCover.position.set(0, 0.025, 0);
+  headGroup.add(neckCover);
+
+  const skull = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.092, 0.21, 12), balaclavaMat);
+  skull.scale.set(0.96, 1.0, 1.02);
+  skull.position.set(0, 0.15, 0.004);
   headGroup.add(skull);
 
-  const eyeStrip = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.045, 0.018), skinMat);
-  eyeStrip.position.set(0, 0.165, 0.125);
-  headGroup.add(eyeStrip);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.104, 12, 10), balaclavaMat);
+  dome.scale.set(0.94, 0.82, 1.0);
+  dome.position.set(0, 0.245, 0.004);
+  headGroup.add(dome);
 
-  [-0.038, 0.038].forEach((ex) => {
-    const eye = new THREE.Mesh(
-      new THREE.BoxGeometry(0.032, 0.02, 0.008),
-      new THREE.MeshBasicMaterial({ color: 0x1b2024 })
+  const jaw = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.074, 0.08, 10), balaclavaMat);
+  jaw.scale.set(0.95, 1.0, 0.98);
+  jaw.position.set(0, 0.065, 0.008);
+  headGroup.add(jaw);
+
+  const eyeSocket = new THREE.Mesh(new THREE.BoxGeometry(0.132, 0.036, 0.014), skinMat);
+  eyeSocket.position.set(0, 0.172, 0.102);
+  headGroup.add(eyeSocket);
+
+  [-0.034, 0.034].forEach((ex) => {
+    const eyeWhite = new THREE.Mesh(
+      new THREE.BoxGeometry(0.028, 0.015, 0.006),
+      new THREE.MeshBasicMaterial({ color: 0xe6ece8 })
     );
-    eye.position.set(ex, 0.165, 0.132);
-    headGroup.add(eye);
+    eyeWhite.position.set(ex, 0.172, 0.108);
+    headGroup.add(eyeWhite);
+
+    const pupil = new THREE.Mesh(
+      new THREE.BoxGeometry(0.012, 0.014, 0.008),
+      new THREE.MeshBasicMaterial({ color: 0x1b241e })
+    );
+    pupil.position.set(ex, 0.172, 0.109);
+    headGroup.add(pupil);
   });
 
+  const noseBridge = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.048, 0.022), balaclavaMat);
+  noseBridge.position.set(0, 0.138, 0.105);
+  noseBridge.rotation.x = -0.16;
+  headGroup.add(noseBridge);
+
+  // =========================================================
+  // 4. BRAÇOS, LUVAS TÁTICAS E MÃO NA ARMA (IK 2 OSSOS)
+  // =========================================================
   function buildArm(side) {
     const shoulder = new THREE.Group();
-    shoulder.position.set(side * 0.25, 0.42, 0);
+    shoulder.position.set(side * 0.225, 0.41, 0);
 
-    const upperArm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.24, 0.12), jacketMat);
-    upperArm.position.set(0, -0.11, 0);
+    const shoulderCap = new THREE.Mesh(new THREE.SphereGeometry(0.062, 10, 8), jacketMat);
+    shoulder.add(shoulderCap);
+
+    const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.050, 0.22, 8), jacketMat);
+    upperArm.position.set(0, -0.105, 0);
     shoulder.add(upperArm);
 
     const elbow = new THREE.Group();
-    elbow.position.set(0, -0.23, 0);
+    elbow.position.set(0, -0.22, 0);
     shoulder.add(elbow);
 
-    const forearm = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.19, 0.115), jacketMat);
-    forearm.position.set(0, -0.095, 0);
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.058, 0.045, 8), jacketMat);
+    cuff.position.set(0, -0.018, 0);
+    elbow.add(cuff);
+
+    const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.040, 0.175, 8), skinMat);
+    forearm.position.set(0, -0.105, 0);
     elbow.add(forearm);
 
-    const glove = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.10, 0.115), gloveMat);
-    glove.position.set(0, -0.22, 0.005);
+    const glove = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.072, 0.088), oliveRigMat);
+    glove.position.set(0, -0.20, 0.005);
     elbow.add(glove);
+
+    const fingers = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.032, 0.076), skinMat);
+    fingers.position.set(0, -0.242, 0.012);
+    elbow.add(fingers);
 
     return { shoulder, elbow };
   }
@@ -199,8 +245,8 @@ export function createColdWarOperatorMesh(options = {}) {
   rightArm.shoulder.rotation.order = 'YXZ';
   leftArm.shoulder.rotation.order = 'YXZ';
 
-  const UPPER_LEN = 0.23;
-  const LOWER_LEN = 0.27;
+  const UPPER_LEN = 0.22;
+  const LOWER_LEN = 0.245;
 
   const gunMount = new THREE.Group();
   gunMount.position.set(0.02, 0.345, 0.24);
@@ -234,35 +280,49 @@ export function createColdWarOperatorMesh(options = {}) {
     elbow.rotation.set(Math.PI - theta, 0, 0);
   }
 
+  // =========================================================
+  // 5. PERNAS, COLDRE, JOELHEIRAS E COTURNOS
+  // =========================================================
   function buildLeg(side) {
     const hip = new THREE.Group();
-    hip.position.set(side * 0.11, -0.06, 0);
+    hip.position.set(side * 0.10, -0.055, 0);
 
-    const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.42, 0.16), pantsMat);
-    thigh.position.set(0, -0.20, 0);
+    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.068, 0.41, 8), pantsMat);
+    thigh.scale.set(1.0, 1.0, 1.05);
+    thigh.position.set(0, -0.195, 0);
     hip.add(thigh);
 
     if (side === -1) {
-      const holster = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.19, 0.11), bootMat);
-      holster.position.set(-0.09, -0.19, 0.01);
+      const holster = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.18, 0.10), bootMat);
+      holster.position.set(-0.078, -0.185, 0.01);
       hip.add(holster);
+
+      const pistolGrip = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.065, 0.045), strapMat);
+      pistolGrip.position.set(-0.078, -0.088, -0.01);
+      pistolGrip.rotation.x = -0.3;
+      hip.add(pistolGrip);
     }
 
     const knee = new THREE.Group();
-    knee.position.set(0, -0.41, 0);
+    knee.position.set(0, -0.40, 0);
     hip.add(knee);
 
-    const kneePad = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.10, 0.05), oliveRigMat);
-    kneePad.position.set(0, 0, 0.088);
+    const kneePad = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.088, 0.042), bootMat);
+    kneePad.position.set(0, 0.0, 0.076);
     knee.add(kneePad);
 
-    const shin = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.34, 0.14), pantsMat);
-    shin.position.set(0, -0.17, 0);
+    const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.056, 0.335, 8), pantsMat);
+    shin.scale.set(1.0, 1.0, 1.05);
+    shin.position.set(0, -0.165, 0);
     knee.add(shin);
 
-    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.13, 0.25), bootMat);
-    boot.position.set(0, -0.40, 0.045);
-    knee.add(boot);
+    const bootCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.066, 0.08, 8), bootMat);
+    bootCuff.position.set(0, -0.34, 0.005);
+    knee.add(bootCuff);
+
+    const bootFoot = new THREE.Mesh(new THREE.BoxGeometry(0.122, 0.075, 0.225), bootMat);
+    bootFoot.position.set(0, -0.415, 0.045);
+    knee.add(bootFoot);
 
     return { hip, knee };
   }
@@ -272,6 +332,9 @@ export function createColdWarOperatorMesh(options = {}) {
   pelvisGroup.add(leftLeg.hip);
   pelvisGroup.add(rightLeg.hip);
 
+  // =========================================================
+  // 6. MÁQUINA DE POSE E ANIMAÇÃO
+  // =========================================================
   const operator = {
     root,
     isBot: true,
@@ -360,19 +423,19 @@ export function createColdWarOperatorMesh(options = {}) {
         const s = Math.sin(this.walkPhase);
         const c = Math.cos(this.walkPhase);
 
-        pelvisGroup.position.y = 0.94 + Math.abs(c) * 0.032;
-        leftLeg.hip.rotation.x = s * 0.65;
-        leftLeg.knee.rotation.x = Math.max(0, -s) * 0.75;
+        pelvisGroup.position.y = 0.94 + Math.abs(c) * 0.028;
+        leftLeg.hip.rotation.x = s * 0.62;
+        leftLeg.knee.rotation.x = Math.max(0, -s) * 0.72;
 
-        rightLeg.hip.rotation.x = -s * 0.65;
-        rightLeg.knee.rotation.x = Math.max(0, s) * 0.75;
+        rightLeg.hip.rotation.x = -s * 0.62;
+        rightLeg.knee.rotation.x = Math.max(0, s) * 0.72;
       } else {
         this.walkPhase += clampedDt * 2.2;
-        pelvisGroup.position.y = 0.94 + Math.sin(this.walkPhase) * 0.008;
-        leftLeg.hip.rotation.x = THREE.MathUtils.lerp(leftLeg.hip.rotation.x, -0.08, clampedDt * 10);
-        rightLeg.hip.rotation.x = THREE.MathUtils.lerp(rightLeg.hip.rotation.x, 0.10, clampedDt * 10);
-        leftLeg.knee.rotation.x = 0.12;
-        rightLeg.knee.rotation.x = 0.14;
+        pelvisGroup.position.y = 0.94 + Math.sin(this.walkPhase) * 0.007;
+        leftLeg.hip.rotation.x = THREE.MathUtils.lerp(leftLeg.hip.rotation.x, -0.06, clampedDt * 10);
+        rightLeg.hip.rotation.x = THREE.MathUtils.lerp(rightLeg.hip.rotation.x, 0.08, clampedDt * 10);
+        leftLeg.knee.rotation.x = 0.10;
+        rightLeg.knee.rotation.x = 0.12;
       }
     },
   };

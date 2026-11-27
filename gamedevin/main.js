@@ -464,10 +464,8 @@ let fpsAcc = 0, fpsN = 0, fpsT = 0;
 
 function collide() {
   const r = player.radius;
-  // limites da Rua Principal: X ±7 (fachadas), Z -41.2 (fim do beco) a +31.8 (muro sul)
-  player.pos.x = Math.max(-7.0, Math.min(7.0, player.pos.x));
-  if (player.pos.z < -31.8) player.pos.x = Math.max(-2.55, Math.min(2.55, player.pos.x)); // corredor do beco
-  player.pos.z = Math.max(-41.2, Math.min(31.8, player.pos.z));
+  player.pos.x = Math.max(-24, Math.min(24, player.pos.x));
+  player.pos.z = Math.max(-42, Math.min(32, player.pos.z));
   map.resolveCollisions(player.pos, r);
   for (const o of obstacles) {
     const nx = Math.max(o.min.x, Math.min(o.max.x, player.pos.x));

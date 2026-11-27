@@ -1,4 +1,4 @@
-SNAPSHOT DO PROJETO — 27/11/2026, 17:50:03
+SNAPSHOT DO PROJETO — 27/11/2026, 18:00:01
 
 # CONTEXTO ATUAL DO PROJETO (para o Gemini se situar)
 
@@ -7300,6 +7300,7 @@ window.__shoot = shoot;
 window.__player = player;
 window.__z = zombies;
 window.__pu = spawnPowerup;
+window.__spawn = spawnZombie;
 window.__map = map;
 window.__cam = camera;
 window.__rayTest = () => {
@@ -7708,6 +7709,37 @@ function loop() {
         alive = z.update(dt, tgt ? tgt.pos : player.pos, tgt ? tgt.hurt : () => {});
       }
       if (!alive) zombies.splice(i, 1);
+    }
+
+    // separação corpo-a-corpo: zumbis não se empilham e corpos são sólidos pro squad
+    const SEP_ZZ = 0.78, SEP_ZP = 0.85;
+    for (let i = 0; i < zombies.length; i++) {
+      const a = zombies[i];
+      if (a.dead || !a.hasEnteredArena) continue;
+      const ap = a.root.position;
+      for (let j = i + 1; j < zombies.length; j++) {
+        const b = zombies[j];
+        if (b.dead || !b.hasEnteredArena) continue;
+        const bp = b.root.position;
+        const dx = ap.x - bp.x, dz = ap.z - bp.z;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < SEP_ZZ * SEP_ZZ && d2 > 1e-6) {
+          const d = Math.sqrt(d2);
+          const push = (SEP_ZZ - d) * 0.5 / d;
+          ap.x += dx * push; ap.z += dz * push;
+          bp.x -= dx * push; bp.z -= dz * push;
+        }
+      }
+      for (const t of squadT) {
+        const dx = ap.x - t.pos.x, dz = ap.z - t.pos.z;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < SEP_ZP * SEP_ZP && d2 > 1e-6 && t.pos.y < 1.5) {
+          const d = Math.sqrt(d2);
+          const push = (SEP_ZP - d) * 0.5 / d;
+          ap.x += dx * push; ap.z += dz * push;
+          t.pos.x -= dx * push; t.pos.z -= dz * push;
+        }
+      }
     }
     toxicGas.update(dt, player.pos, hurtPlayer);
     if (bot && bot.status !== 'DEAD') {

@@ -89,7 +89,7 @@ const weapons = {
   shotgun: { name: 'OLYMPIA', mag: 2, magSize: 2, reserve: 38, reserveMax: 38, damage: 26, fireInterval: 0.3, reloadTime: 1.5, auto: false, spread: 0.035, pellets: 8, recoil: 0.06, knockback: 0.14, vm: 'olympia' },
   xm4: { name: 'XM4', mag: 30, magSize: 30, reserve: 180, reserveMax: 180, damage: 34, fireInterval: 0.085, reloadTime: 1.85, auto: true, spread: 0.012, pellets: 1, recoil: 0.011, vm: 'xm4' },
   ffar: { name: 'FFAR 1', mag: 25, magSize: 25, reserve: 175, reserveMax: 175, damage: 30, fireInterval: 0.066, reloadTime: 1.95, auto: true, spread: 0.015, pellets: 1, recoil: 0.009, vm: 'ffar' },
-  ak47: { name: 'AK-47', mag: 30, magSize: 30, reserve: 180, reserveMax: 180, damage: 42, fireInterval: 0.1, reloadTime: 2.2, auto: true, spread: 0.016, pellets: 1, recoil: 0.016, vm: 'ak47' },
+  ak47: { name: 'AK-47', mag: 30, magSize: 30, reserve: 180, reserveMax: 180, damage: 42, fireInterval: 0.1, reloadTime: 2.25, auto: true, spread: 0.016, pellets: 1, recoil: 0.016, vm: 'ak47' },
 };
 // ids dos wall buys do mapa -> armas internas
 const buyToWeapon = { olympia: 'shotgun', mp5: 'mp5', xm4: 'xm4', ffar1: 'ffar', ak47: 'ak47' };

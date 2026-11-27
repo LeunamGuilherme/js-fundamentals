@@ -313,6 +313,7 @@ window.__dbg = () => ({ pos: player.pos.toArray(), cam: camera.position.toArray(
 window.__info = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geoms: renderer.info.memory.geometries, tex: renderer.info.memory.textures, progs: renderer.info.programs?.length, zombies: zombies.length, dogs: zombies.filter(z => z.isDog && !z.dead).length, gas: toxicGas.clouds.length });
 window.__hurt = (n = 20) => { player.hp -= n; regenWait = 4; regenTick = 0; hud.hp(player.hp, player.maxHp); };
 window.__killDogs = () => zombies.filter(z => z.isDog && !z.dead).forEach(z => z.hit(9999, false));
+window.__scene = scene;
 let pendingPap = parseInt((location.search.match(/papup=(\d)/) || [])[1] || '0', 10);
 startEl.addEventListener('click', () => {
   if (player.hp <= 0) { toxicGas.clear(); location.reload(); return; }

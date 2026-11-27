@@ -61,9 +61,13 @@ Regra do projeto: arma nova implementada vira a arma inicial (facilita testar).
    dog.hit segue contrato Zombie ('kill'/'hit'); inimigos dividem o array `zombies`.
 
 ## Specs em STANDBY (não implementar sem ordem expressa)
-- `docs/especifica_o_bot_telemetria_e_revive.md` — bot aliado por behavioral cloning:
-  Etapa 1 gravador de telemetria 10Hz (frames obs→act relativos ao player, export JSON);
-  Etapa 2 bot híbrido (MLP treinado + navegação determinística por zonas);
-  Etapa 3 squad/revive (estado DOWNED, bleedout 28s, revive 3.5s segurando [F]).
+- `docs/especifica_o_bot_telemetria_e_revive.md` (V1) + `docs/especifica_o_bot_operador_v2.md` (V2)
+  — bot aliado por behavioral cloning: Etapa 1 telemetria 10Hz (obs→act, export JSON);
+  Etapa 2 bot híbrido (MLP + navegação por zonas); Etapa 3 squad/revive
+  (DOWNED, bleedout ~28s, revive 3.5s [F]).
+  ASSETS JÁ CRIADOS (não conectados ao loop): `js/bot_operator.js`
+  (`createColdWarOperatorMesh` — operador voxel com AK, estados COMBAT/DOWNED,
+  `triggerFire`/`updateAnimation`; ver `docs/Referencia_Bot_Operador_Pixel_ColdWar.jfif`)
+  e `js/recorder.js` (`GameplayRecorder` — amostra a 100ms, `exportJson` via Blob).
   ATENÇÃO p/ quando ativar: `getFloorHeight` citado na spec NÃO existe no mapa revertido
   (era da Casa Spawn de 2 andares) — dropar ou reimplementar conforme necessidade.

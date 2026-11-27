@@ -30,8 +30,8 @@ scene.add(sun);
 const map = new ZombiesMapManager(scene);
 const obstacles = []; // AABBs extras {min:Vector3,max:Vector3} — mobília fora do manager
 
-// postes decorativos (emissivos — sem luz real, economiza fps)
-for (const [x, z, c] of [[-16, -16, 0xffd090], [16, 16, 0x90c0ff], [-16, 16, 0xff9090], [16, -16, 0x90ffb0], [0, 0, 0xffe0b0]]) {
+// postes decorativos (emissivos — sem luz real, economiza fps) — um por setor
+for (const [x, z, c] of [[0, 28, 0xffe0b0], [-26, 18, 0xff9090], [26, 18, 0x90c0ff], [0, 9, 0xffd090], [-26, -16, 0x90ffb0], [12, -22, 0xff8060]]) {
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 4.6, 8),
     new THREE.MeshStandardMaterial({ color: 0x444444 }));
   pole.position.set(x, 2.3, z);
@@ -43,7 +43,7 @@ for (const [x, z, c] of [[-16, -16, 0xffd090], [16, 16, 0x90c0ff], [-16, 16, 0xf
 }
 
 // ---------- compras ----------
-// caixa misteriosa na âncora do pátio central (COURTYARD)
+// caixa misteriosa no beco lateral (ALLEY)
 const mbox = makeMysteryBox(scene, {
   pos: [map.anchors.mysteryBox.x, 0, map.anchors.mysteryBox.z], price: 950,
   items: [
@@ -54,19 +54,19 @@ const mbox = makeMysteryBox(scene, {
     { id: 'pistol', name: 'GLOCK 19X' },
   ],
 });
-obstacles.push({ min: new THREE.Vector3(13.1, 0, -2.5), max: new THREE.Vector3(14.9, 0.95, -1.5) });
+obstacles.push({ min: new THREE.Vector3(30.1, 0, 19.5), max: new THREE.Vector3(31.9, 0.95, 20.5) });
 const perkMachines = [
-  makePerkMachine(scene, { pos: [21.4, 1.15, -7], rotY: -Math.PI / 2, id: 'jugg', ...PERKS.jugg }),
-  makePerkMachine(scene, { pos: [21.4, 1.15, 3], rotY: -Math.PI / 2, id: 'cola', ...PERKS.cola }),
-  makePerkMachine(scene, { pos: [-21.4, 1.15, 0], rotY: Math.PI / 2, id: 'tap', ...PERKS.tap }),
+  makePerkMachine(scene, { pos: [-35.4, 1.15, 20], rotY: Math.PI / 2, id: 'jugg', ...PERKS.jugg }),
+  makePerkMachine(scene, { pos: [35.4, 1.15, 20], rotY: -Math.PI / 2, id: 'cola', ...PERKS.cola }),
+  makePerkMachine(scene, { pos: [35.4, 1.15, -20], rotY: -Math.PI / 2, id: 'tap', ...PERKS.tap }),
 ];
 
-// Pack-a-Punch: plataforma elevada na câmara PAP_ROOM
+// Pack-a-Punch: palco elevado no fundo do teatro (THEATRE)
 const papSys = new PackAPunchSystem();
 const papMachine = papSys.createMachine();
 papMachine.position.copy(map.anchors.packAPunch);
 scene.add(papMachine);
-obstacles.push({ min: new THREE.Vector3(-1.2, 0, -19.2), max: new THREE.Vector3(1.2, 2.4, -16.8) });
+obstacles.push({ min: new THREE.Vector3(-1.2, 0, -31.2), max: new THREE.Vector3(1.2, 2.4, -28.8) });
 
 // ---------- jogador ----------
 const player = {
@@ -258,7 +258,7 @@ addEventListener('mousemove', e => {
 const startEl = document.getElementById('start');
 if (location.search.includes('vm')) startEl.style.display = 'none';
 // debug: ?papnear teleporta pra frente da máquina; ?papup=N aplica N tiers na arma atual
-if (location.search.includes('papnear')) { map.unlockedZones.add('PAP_ROOM'); player.pos.set(0, 0, -15.2); player.yaw = 0; player.points = 50000; }
+if (location.search.includes('papnear')) { map.unlockedZones.add('THEATRE'); player.pos.set(0, 0, -26); player.yaw = 0; player.points = 50000; }
 window.__dbg = () => ({ pos: player.pos.toArray(), cam: camera.position.toArray(), hp: player.hp });
 window.__hurt = (n = 20) => { player.hp -= n; regenWait = 4; regenTick = 0; hud.hp(player.hp, player.maxHp); };
 let pendingPap = parseInt((location.search.match(/papup=(\d)/) || [])[1] || '0', 10);
@@ -338,6 +338,15 @@ function tryBuy(ammoOnly) {
       hud.points(player.points);
       hud.ammo(w.mag, w.reserve, w.name);
       hud.announce(next.name, 1200);
+    }
+    return;
+  }
+  // interruptor de energia na Sala de Energia (grátis — liga o holofote do palco)
+  if (!map.powerOn && player.pos.distanceTo(map.anchors.powerSwitch) < 3.2) {
+    if (!ammoOnly) {
+      map.activatePower();
+      hud.announce('ENERGIA ATIVADA', 1200);
+      beep(180, 0.15, 0.06, 'sawtooth');
     }
     return;
   }
@@ -468,8 +477,8 @@ let fpsAcc = 0, fpsN = 0, fpsT = 0;
 
 function collide() {
   const r = player.radius;
-  player.pos.x = Math.max(-21.4, Math.min(21.4, player.pos.x));
-  player.pos.z = Math.max(-21.4, Math.min(21.4, player.pos.z));
+  player.pos.x = Math.max(-35.4, Math.min(35.4, player.pos.x));
+  player.pos.z = Math.max(-35.4, Math.min(35.4, player.pos.z));
   map.resolveCollisions(player.pos, r);
   for (const o of obstacles) {
     const nx = Math.max(o.min.x, Math.min(o.max.x, player.pos.x));
@@ -559,6 +568,8 @@ function loop() {
         break;
       }
     }
+    if (!promptText && !map.powerOn && player.pos.distanceTo(map.anchors.powerSwitch) < 3.2)
+      promptText = '[F] Ligar Energia';
     if (!promptText) for (const wb of map.wallBuys) {
       if (player.pos.distanceTo(wb.position) < 3.2) {
         const wid = buyToWeapon[wb.weaponId];

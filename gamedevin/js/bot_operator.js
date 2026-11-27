@@ -6,22 +6,58 @@ function createKnitBalaclavaTexture() {
   canvas.height = 128;
   const ctx = canvas.getContext('2d');
 
-  ctx.fillStyle = '#535e3c';
+  ctx.fillStyle = '#3f472c';
   ctx.fillRect(0, 0, 128, 128);
 
   for (let y = 0; y < 128; y += 2) {
+    const rowShift = (y / 2) % 2 === 0 ? 0 : 1;
     for (let x = 0; x < 128; x += 2) {
-      const idx = (x + y) / 2;
-      if (idx % 3 === 0) ctx.fillStyle = 'rgba(116, 130, 82, 0.24)';
-      else if (idx % 3 === 1) ctx.fillStyle = 'rgba(34, 40, 24, 0.28)';
-      else ctx.fillStyle = 'rgba(72, 82, 52, 0.16)';
+      const v = (x + y + rowShift) % 4;
+      if (v === 0) ctx.fillStyle = 'rgba(84, 95, 58, 0.34)';
+      else if (v === 1) ctx.fillStyle = 'rgba(24, 28, 16, 0.36)';
+      else if (v === 2) ctx.fillStyle = 'rgba(62, 70, 44, 0.22)';
+      else continue;
       ctx.fillRect(x, y, 2, 2);
     }
   }
 
-  ctx.strokeStyle = 'rgba(24, 28, 18, 0.45)';
+  const grad = ctx.createLinearGradient(0, 0, 0, 128);
+  grad.addColorStop(0, 'rgba(95, 108, 68, 0.14)');
+  grad.addColorStop(0.55, 'rgba(0, 0, 0, 0)');
+  grad.addColorStop(1, 'rgba(14, 16, 10, 0.34)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createGoggleFrameTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+
+  const grad = ctx.createLinearGradient(0, 0, 0, 64);
+  grad.addColorStop(0, '#6a7069');
+  grad.addColorStop(0.5, '#525751');
+  grad.addColorStop(1, '#393d38');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 64);
+
+  ctx.strokeStyle = 'rgba(22, 24, 22, 0.55)';
   ctx.lineWidth = 2;
-  ctx.strokeRect(1, 1, 126, 126);
+  for (let i = 0; i < 14; i++) {
+    const sx = (i * 29 + 7) % 120;
+    const sy = (i * 19 + 5) % 56;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(sx + 6, sy + 4);
+    ctx.stroke();
+  }
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.magFilter = THREE.NearestFilter;
@@ -156,49 +192,118 @@ export function createColdWarOperatorMesh(options = {}) {
   headGroup.position.set(0, 0.515, 0);
   torsoGroup.add(headGroup);
 
-  const neckCover = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.090, 0.085, 12), balaclavaMat);
-  neckCover.position.set(0, 0.025, 0);
+  const goggleMat = new THREE.MeshStandardMaterial({
+    map: createGoggleFrameTexture(),
+    roughness: 0.48,
+    metalness: 0.38,
+  });
+  const browMat = new THREE.MeshBasicMaterial({ color: 0x111315 });
+  const skinShadeMat = new THREE.MeshStandardMaterial({ color: 0xa47456, roughness: 0.72 });
+
+  const neckCover = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.104, 0.095, 16), balaclavaMat);
+  neckCover.position.set(0, 0.032, -0.002);
   headGroup.add(neckCover);
 
-  const skull = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.092, 0.21, 12), balaclavaMat);
-  skull.scale.set(0.96, 1.0, 1.02);
-  skull.position.set(0, 0.15, 0.004);
-  headGroup.add(skull);
+  const headCore = new THREE.Mesh(new THREE.SphereGeometry(0.124, 18, 16), balaclavaMat);
+  headCore.scale.set(0.94, 1.16, 1.02);
+  headCore.position.set(0, 0.158, 0.002);
+  headGroup.add(headCore);
 
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.104, 12, 10), balaclavaMat);
-  dome.scale.set(0.94, 0.82, 1.0);
-  dome.position.set(0, 0.245, 0.004);
-  headGroup.add(dome);
+  const chinRound = new THREE.Mesh(new THREE.SphereGeometry(0.096, 16, 12), balaclavaMat);
+  chinRound.scale.set(0.94, 0.88, 1.02);
+  chinRound.position.set(0, 0.072, 0.012);
+  headGroup.add(chinRound);
 
-  const jaw = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.074, 0.08, 10), balaclavaMat);
-  jaw.scale.set(0.95, 1.0, 0.98);
-  jaw.position.set(0, 0.065, 0.008);
-  headGroup.add(jaw);
+  const noseBump = new THREE.Mesh(new THREE.SphereGeometry(0.024, 12, 10), balaclavaMat);
+  noseBump.scale.set(0.95, 1.28, 1.15);
+  noseBump.position.set(0, 0.132, 0.124);
+  headGroup.add(noseBump);
 
-  const eyeSocket = new THREE.Mesh(new THREE.BoxGeometry(0.132, 0.036, 0.014), skinMat);
-  eyeSocket.position.set(0, 0.172, 0.102);
-  headGroup.add(eyeSocket);
+  const faceOpening = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.121, 0.121, 0.044, 20, 1, true, -0.56, 1.12),
+    skinMat
+  );
+  faceOpening.scale.set(0.94, 1.0, 1.025);
+  faceOpening.position.set(0, 0.172, 0.003);
+  headGroup.add(faceOpening);
 
-  [-0.034, 0.034].forEach((ex) => {
+  const noseBridgeSkin = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.034, 0.014), skinShadeMat);
+  noseBridgeSkin.position.set(0, 0.168, 0.122);
+  headGroup.add(noseBridgeSkin);
+
+  const frameShape = new THREE.Shape();
+  const fw = 0.074, fh = 0.027, fr = 0.011;
+  frameShape.moveTo(-fw + fr, -fh);
+  frameShape.lineTo(fw - fr, -fh);
+  frameShape.quadraticCurveTo(fw, -fh, fw, -fh + fr);
+  frameShape.lineTo(fw, fh - fr);
+  frameShape.quadraticCurveTo(fw, fh, fw - fr, fh);
+  frameShape.lineTo(-fw + fr, fh);
+  frameShape.quadraticCurveTo(-fw, fh, -fw, fh - fr);
+  frameShape.lineTo(-fw, -fh + fr);
+  frameShape.quadraticCurveTo(-fw, -fh, -fw + fr, -fh);
+
+  const holePath = new THREE.Path();
+  const hw = 0.061, hh = 0.018, hr = 0.007;
+  holePath.moveTo(-hw + hr, -hh);
+  holePath.lineTo(hw - hr, -hh);
+  holePath.quadraticCurveTo(hw, -hh, hw, -hh + hr);
+  holePath.lineTo(hw, hh - hr);
+  holePath.quadraticCurveTo(hw, hh, hw - hr, hh);
+  holePath.lineTo(-hw + hr, hh);
+  holePath.quadraticCurveTo(-hw, hh, -hw, hh - hr);
+  holePath.lineTo(-hw, -hh + hr);
+  holePath.quadraticCurveTo(-hw, -hh, -hw + hr, -hh);
+  frameShape.holes.push(holePath);
+
+  const goggleFrame = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(frameShape, {
+      depth: 0.012,
+      bevelEnabled: true,
+      bevelThickness: 0.0025,
+      bevelSize: 0.002,
+      bevelSegments: 2,
+      curveSegments: 12,
+    }),
+    goggleMat
+  );
+  goggleFrame.position.set(0, 0.172, 0.116);
+  headGroup.add(goggleFrame);
+
+  [-1, 1].forEach((side) => {
+    const ex = side * 0.031;
+
+    const browMain = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.006, 0.006), browMat);
+    browMain.position.set(ex, 0.183, 0.124);
+    browMain.rotation.z = side * -0.14;
+    headGroup.add(browMain);
+
+    const browTail = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.005, 0.006), browMat);
+    browTail.position.set(ex + side * 0.016, 0.180, 0.123);
+    browTail.rotation.z = side * -0.32;
+    headGroup.add(browTail);
+
     const eyeWhite = new THREE.Mesh(
-      new THREE.BoxGeometry(0.028, 0.015, 0.006),
-      new THREE.MeshBasicMaterial({ color: 0xe6ece8 })
+      new THREE.BoxGeometry(0.025, 0.011, 0.005),
+      new THREE.MeshBasicMaterial({ color: 0xeaeef2 })
     );
-    eyeWhite.position.set(ex, 0.172, 0.108);
+    eyeWhite.position.set(ex, 0.169, 0.123);
     headGroup.add(eyeWhite);
 
     const pupil = new THREE.Mesh(
-      new THREE.BoxGeometry(0.012, 0.014, 0.008),
-      new THREE.MeshBasicMaterial({ color: 0x1b241e })
+      new THREE.BoxGeometry(0.013, 0.011, 0.006),
+      new THREE.MeshBasicMaterial({ color: 0x0e1114 })
     );
-    pupil.position.set(ex, 0.172, 0.109);
+    pupil.position.set(ex - side * 0.002, 0.169, 0.124);
     headGroup.add(pupil);
-  });
 
-  const noseBridge = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.048, 0.022), balaclavaMat);
-  noseBridge.position.set(0, 0.138, 0.105);
-  noseBridge.rotation.x = -0.16;
-  headGroup.add(noseBridge);
+    const eyeGlint = new THREE.Mesh(
+      new THREE.BoxGeometry(0.0035, 0.0035, 0.0065),
+      new THREE.MeshBasicMaterial({ color: 0xffffff })
+    );
+    eyeGlint.position.set(ex - side * 0.005, 0.171, 0.1245);
+    headGroup.add(eyeGlint);
+  });
 
   // =========================================================
   // 4. BRAÇOS, LUVAS TÁTICAS E MÃO NA ARMA (IK 2 OSSOS)

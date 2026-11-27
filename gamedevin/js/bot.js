@@ -1,10 +1,30 @@
 import * as THREE from 'three';
 import { createColdWarOperatorMesh } from './bot_operator.js';
-import { playAK47Shot } from './ak47.js';
+import { playAK47Shot, createAK47Viewmodel, AK47_CONFIG } from './ak47.js';
+import { createOlympiaViewmodel, OLYMPIA_CONFIG } from './olympia.js';
+import { buildMp5, buildXm4, buildFfar, buildPistol } from './viewmodel.js';
 
 const _v = new THREE.Vector3();
 const _muzzle = new THREE.Vector3();
 const _aim = new THREE.Vector3();
+
+const RIFLE_MOUNT = new THREE.Vector3(0.02, 0.345, 0.24);
+const PISTOL_MOUNT = new THREE.Vector3(0.005, 0.34, 0.34);
+
+function stripArms(g) {
+  const arms = g.getObjectByName('TacticalArms_MW2019');
+  if (arms) g.remove(arms);
+  return g;
+}
+
+const GUN_DEFS = {
+  ak47: () => ({ mesh: createAK47Viewmodel(), grip: AK47_CONFIG.rightHandOffset, guard: AK47_CONFIG.leftHandOffset, muzzle: -0.478, mountPos: RIFLE_MOUNT }),
+  mp5: () => { const b = buildMp5(); return { mesh: stripArms(b.group), grip: b.anchors.rightHandTarget.pos, guard: b.anchors.leftHandTarget.pos, muzzle: b.muzzleZ, mountPos: RIFLE_MOUNT }; },
+  xm4: () => { const b = buildXm4(); return { mesh: stripArms(b.group), grip: b.anchors.rightHandTarget.pos, guard: b.anchors.leftHandTarget.pos, muzzle: b.muzzleZ, mountPos: RIFLE_MOUNT }; },
+  ffar: () => { const b = buildFfar(); return { mesh: stripArms(b.group), grip: b.anchors.rightHandTarget.pos, guard: b.anchors.leftHandTarget.pos, muzzle: b.muzzleZ, mountPos: RIFLE_MOUNT }; },
+  shotgun: () => ({ mesh: createOlympiaViewmodel(), grip: OLYMPIA_CONFIG.rightHandOffset, guard: OLYMPIA_CONFIG.leftHandOffset, muzzle: -0.52, mountPos: RIFLE_MOUNT }),
+  pistol: () => { const b = buildPistol(); return { mesh: stripArms(b.group), grip: b.anchors.rightHandTarget.pos, guard: b.anchors.leftHandTarget.pos, muzzle: b.muzzleZ, mountPos: PISTOL_MOUNT }; },
+};
 
 export class Bot {
   constructor(scene, map, pos) {
@@ -53,6 +73,15 @@ export class Bot {
       scene.add(m);
       this.tracers.push({ m, t: 0 });
     }
+    this.setWeapon('ak47');
+  }
+
+  setWeapon(id) {
+    const def = GUN_DEFS[id];
+    if (!def) return;
+    const cfg = def();
+    this.op.setWeaponMesh(cfg.mesh, cfg);
+    this.weaponId = id;
   }
 
   takeDamage(dmg, onDowned) {
@@ -176,8 +205,7 @@ export class Bot {
 
     this.op.triggerFire();
     playAK47Shot();
-    const fx = Math.sin(this.root.rotation.y), fz = Math.cos(this.root.rotation.y);
-    _muzzle.set(bp.x + fx * 0.62, 1.28, bp.z + fz * 0.62);
+    this.op.getMuzzleWorld(_muzzle);
     _aim.set(zp.x, zp.y + 1.05, zp.z);
     this._tracer(_muzzle, _aim);
     const res = t.hit(this.damage, Math.random() < 0.18);
@@ -191,6 +219,7 @@ export class Bot {
       tr.m.material.opacity = Math.max(0, tr.t / 0.07) * 0.9;
       if (tr.t <= 0) tr.m.visible = false;
     }
+    if (this.op.weapon && this.op.weapon.updateAnimation) this.op.weapon.updateAnimation(dt);
 
     if (this.status !== 'ALIVE') {
       if (this.status === 'DOWNED') {

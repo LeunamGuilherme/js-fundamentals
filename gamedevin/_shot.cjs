@@ -6,6 +6,7 @@ const url = process.argv[2] || 'http://localhost:8321/?vm';
 const out = process.argv[3] || '_shot.png';
 const wait = parseInt(process.argv[4] || '4000', 10);
 const key = process.argv[5] || null; // ex: Digit1, Digit2, Digit3
+const evalExpr = process.argv[6] || null; // ex: JS pra rodar antes do print
 
 const chrome = spawn(CHROME, [
   '--headless=new', '--remote-debugging-port=9223', '--enable-unsafe-swiftshader',
@@ -43,7 +44,12 @@ async function main() {
   await send('Network.setCacheDisabled', { cacheDisabled: true });
   await send('Page.navigate', { url });
   await sleep(wait);
-  if (key) {
+  if (evalExpr) {
+    const r = await send('Runtime.evaluate', { expression: evalExpr, awaitPromise: true, returnByValue: true });
+    console.log('eval:', JSON.stringify(r.result && r.result.value !== undefined ? r.result.value : r.result));
+    await sleep(900);
+  }
+  if (key && key !== '-') {
     const kc = { Digit1: 49, Digit2: 50, Digit3: 51, KeyR: 82 }[key] || key.charCodeAt(0);
     await send('Input.dispatchKeyEvent', { type: 'keyDown', code: key, key: key.slice(-1), windowsVirtualKeyCode: kc });
     await send('Input.dispatchKeyEvent', { type: 'keyUp', code: key, key: key.slice(-1), windowsVirtualKeyCode: kc });

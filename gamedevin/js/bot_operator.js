@@ -77,57 +77,6 @@ function createSolidPixelTex(fillHex, shadeHex, borderHex) {
   });
 }
 
-function createPropAK47Pixel() {
-  const gun = new THREE.Group();
-  const metalMat = new THREE.MeshStandardMaterial({
-    map: createSolidPixelTex('#2b3038', '#1b1f24', '#101215'),
-    roughness: 0.45,
-    metalness: 0.45,
-  });
-  const woodMat = new THREE.MeshStandardMaterial({
-    map: createSolidPixelTex('#7a4220', '#542a12', '#261207'),
-    roughness: 0.65,
-  });
-
-  const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.064, 0.26), metalMat);
-  gun.add(receiver);
-
-  const handguard = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.052, 0.16), woodMat);
-  handguard.position.set(0, 0.004, 0.20);
-  gun.add(handguard);
-
-  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.012, 0.25, 8), metalMat);
-  barrel.rotation.x = Math.PI / 2;
-  barrel.position.set(0, 0.010, 0.38);
-  gun.add(barrel);
-
-  const frontSight = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.036, 0.018), metalMat);
-  frontSight.position.set(0, 0.030, 0.46);
-  gun.add(frontSight);
-
-  const stock = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.068, 0.22), woodMat);
-  stock.position.set(0, -0.020, -0.22);
-  stock.rotation.x = 0.18;
-  gun.add(stock);
-
-  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.092, 0.044), woodMat);
-  grip.position.set(0, -0.062, -0.065);
-  grip.rotation.x = 0.28;
-  gun.add(grip);
-
-  const magTop = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.095, 0.060), metalMat);
-  magTop.position.set(0, -0.068, 0.055);
-  magTop.rotation.x = -0.22;
-  gun.add(magTop);
-
-  const magBot = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.10, 0.056), metalMat);
-  magBot.position.set(0, -0.15, 0.085);
-  magBot.rotation.x = -0.44;
-  gun.add(magBot);
-
-  return gun;
-}
-
 export function createColdWarOperatorMesh(options = {}) {
   const root = new THREE.Group();
   root.name = options.name || 'BotOperator_PixelColdWar';
@@ -247,14 +196,43 @@ export function createColdWarOperatorMesh(options = {}) {
   torsoGroup.add(leftArm.shoulder);
   torsoGroup.add(rightArm.shoulder);
 
-  const weaponPivot = new THREE.Group();
-  weaponPivot.position.set(0, -0.23, 0.06);
-  rightArm.elbow.add(weaponPivot);
+  rightArm.shoulder.rotation.order = 'YXZ';
+  leftArm.shoulder.rotation.order = 'YXZ';
 
-  const akMesh = createPropAK47Pixel();
-  akMesh.rotation.x = Math.PI / 2;
-  akMesh.position.set(0, 0.02, 0.12);
-  weaponPivot.add(akMesh);
+  const UPPER_LEN = 0.23;
+  const LOWER_LEN = 0.27;
+
+  const gunMount = new THREE.Group();
+  gunMount.position.set(0.02, 0.345, 0.24);
+  torsoGroup.add(gunMount);
+
+  const _dir = new THREE.Vector3();
+  const _perp = new THREE.Vector3();
+  const _aim = new THREE.Vector3();
+  const _t1 = new THREE.Vector3();
+  const _t2 = new THREE.Vector3();
+  const _DOWN = new THREE.Vector3(0, -1, 0);
+
+  function aimArmAt(shoulder, elbow, target) {
+    _dir.copy(target).sub(shoulder.position);
+    const dist = THREE.MathUtils.clamp(
+      _dir.length(),
+      Math.abs(UPPER_LEN - LOWER_LEN) + 0.02,
+      UPPER_LEN + LOWER_LEN - 0.01
+    );
+    _dir.normalize();
+    _perp.copy(_DOWN).addScaledVector(_dir, -_DOWN.dot(_dir));
+    if (_perp.lengthSq() < 1e-4) _perp.set(0, 0, 1); else _perp.normalize();
+    const alpha = Math.acos(THREE.MathUtils.clamp(
+      (UPPER_LEN * UPPER_LEN + dist * dist - LOWER_LEN * LOWER_LEN) / (2 * UPPER_LEN * dist), -1, 1));
+    _aim.copy(_dir).multiplyScalar(Math.cos(alpha)).addScaledVector(_perp, Math.sin(alpha));
+    shoulder.rotation.y = Math.atan2(-_aim.x, -_aim.z);
+    shoulder.rotation.x = Math.acos(THREE.MathUtils.clamp(-_aim.y, -1, 1));
+    shoulder.rotation.z = 0;
+    const theta = Math.acos(THREE.MathUtils.clamp(
+      (UPPER_LEN * UPPER_LEN + LOWER_LEN * LOWER_LEN - dist * dist) / (2 * UPPER_LEN * LOWER_LEN), -1, 1));
+    elbow.rotation.set(Math.PI - theta, 0, 0);
+  }
 
   function buildLeg(side) {
     const hip = new THREE.Group();
@@ -300,9 +278,35 @@ export function createColdWarOperatorMesh(options = {}) {
     state: 'COMBAT',
     walkPhase: 0,
     recoilTimer: 0,
+    weapon: null,
+
+    setWeaponMesh(mesh, { grip, guard, muzzle, mountPos } = {}) {
+      for (const c of [...gunMount.children]) gunMount.remove(c);
+      this._gripA = this._guardA = this._muzzleA = null;
+      this.weapon = null;
+      if (!mesh) return;
+      mesh.rotation.set(0, Math.PI, 0);
+      mesh.position.set(0, 0, 0);
+      gunMount.add(mesh);
+      if (mountPos) gunMount.position.copy(mountPos);
+      const mk = (p) => { const o = new THREE.Object3D(); o.position.copy(p); mesh.add(o); return o; };
+      this._gripA = mk(grip);
+      this._guardA = guard ? mk(guard) : null;
+      this._muzzleA = mk(new THREE.Vector3(0, 0.005, muzzle));
+      this.weapon = mesh;
+    },
+
+    getMuzzleWorld(out) {
+      this.root.updateMatrixWorld(true);
+      return out.setFromMatrixPosition(this._muzzleA.matrixWorld);
+    },
+
+    _dbg: { leftArm, rightArm, gunMount, torsoGroup },
 
     triggerFire() {
       this.recoilTimer = 0.09;
+      if (this.weapon && this.weapon.triggerBlowback) this.weapon.triggerBlowback();
+      else if (this.weapon && this.weapon.triggerFire) this.weapon.triggerFire();
     },
 
     updateAnimation(dt, speed = 0) {
@@ -335,13 +339,21 @@ export function createColdWarOperatorMesh(options = {}) {
       headGroup.rotation.y = -0.20;
       headGroup.rotation.x = -0.04;
 
-      rightArm.shoulder.rotation.x = -1.18 - kick * 1.4;
-      rightArm.shoulder.rotation.y = -0.18;
-      rightArm.elbow.rotation.x = -0.62 + kick;
-
-      leftArm.shoulder.rotation.x = -1.25 - kick;
-      leftArm.shoulder.rotation.y = 0.46;
-      leftArm.elbow.rotation.x = -0.48;
+      if (this.weapon) {
+        gunMount.rotation.x = -kick * 0.9;
+        root.updateMatrixWorld(true);
+        torsoGroup.worldToLocal(_t1.setFromMatrixPosition(this._gripA.matrixWorld));
+        aimArmAt(rightArm.shoulder, rightArm.elbow, _t1);
+        if (this._guardA) {
+          torsoGroup.worldToLocal(_t2.setFromMatrixPosition(this._guardA.matrixWorld));
+          aimArmAt(leftArm.shoulder, leftArm.elbow, _t2);
+        }
+      } else {
+        rightArm.shoulder.rotation.set(-1.18 - kick * 1.4, -0.18, 0);
+        rightArm.elbow.rotation.set(-0.62 + kick, 0, 0);
+        leftArm.shoulder.rotation.set(-1.25 - kick, 0.46, 0);
+        leftArm.elbow.rotation.set(-0.48, 0, 0);
+      }
 
       if (speed > 0.25) {
         this.walkPhase += clampedDt * (4.5 + speed * 1.35);

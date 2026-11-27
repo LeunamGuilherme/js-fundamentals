@@ -495,7 +495,7 @@ function mp5DrumTexture() {
   return new THREE.CanvasTexture(c);
 }
 
-function buildMp5() {
+export function buildMp5() {
   const g = new THREE.Group();
   const bluedSteel = new THREE.MeshStandardMaterial({ map: mp5BodyTexture(), color: 0xb8c2cf, roughness: 0.44, metalness: 0.36 });
   const darkSteel = new THREE.MeshStandardMaterial({ color: 0x343a42, roughness: 0.42, metalness: 0.42 });
@@ -760,7 +760,7 @@ function ribbedHandguardTexture() {
   return t;
 }
 
-function buildXm4() {
+export function buildXm4() {
   const g = new THREE.Group();
   const gunmetalMat = new THREE.MeshStandardMaterial({ color: 0x222523, roughness: 0.45, metalness: 0.75 });
   const oliveMat = new THREE.MeshStandardMaterial({ color: 0x3b4234, roughness: 0.55, metalness: 0.45 });
@@ -898,7 +898,7 @@ function serialDecalTexture() {
   return new THREE.CanvasTexture(c);
 }
 
-function buildFfar() {
+export function buildFfar() {
   const g = new THREE.Group();
   const polymer = new THREE.MeshStandardMaterial({ color: 0x26282a, roughness: 0.58, metalness: 0.25 });
   const wornMetal = new THREE.MeshStandardMaterial({ color: 0x35383c, roughness: 0.42, metalness: 0.75 });
@@ -1095,7 +1095,7 @@ function glockGripTexture() {
   return new THREE.CanvasTexture(c);
 }
 
-function buildPistol() {
+export function buildPistol() {
   const g = new THREE.Group();
   const slideSideMat = new THREE.MeshStandardMaterial({ map: glockSlideTexture(), roughness: 0.42, metalness: 0.25 });
   const slideTopMat = new THREE.MeshStandardMaterial({ color: 0x696057, roughness: 0.38, metalness: 0.28 });

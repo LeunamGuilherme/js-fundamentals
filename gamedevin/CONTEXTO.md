@@ -80,3 +80,11 @@ Regra do projeto: arma nova implementada vira a arma inicial (facilita testar).
   squad todo DOWNED ou bleedout.
 - `js/recorder.js` (GameplayRecorder) criado mas NÃO conectado — telemetria/ML
   seguem standby (Etapa 1/2). `getFloorHeight` da spec não existe no mapa revertido.
+- **Armas reais no bot**: `bot.setWeapon(id)` monta os meshes reais do jogo
+  (`ak47`/`mp5`/`xm4`/`ffar`/`pistol`/`shotgun` — builders `export`ados em
+  `viewmodel.js`, grupo `TacticalArms_MW2019` removido). `gunMount` no
+  `torsoGroup` + **IK de 2 ossos** (`aimArmAt`, plane elbows-down) mira as luvas
+  nos `anchors`/`leftHandOffset` reais de cada arma — mãos grudadas em todo frame
+  (idle/walk/fogo/recuo via `gunMount.rotation.x`). Muzzle real alimenta o
+  tracer (`getMuzzleWorld`); `triggerBlowback`/`triggerFire` do modelo disparam
+  junto. Debug: `__bot.setWeapon('mp5'|'pistol'|...)`, `__bot.op._dbg`.

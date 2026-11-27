@@ -1,4 +1,4 @@
-SNAPSHOT DO PROJETO — 27/11/2026, 16:06:32
+SNAPSHOT DO PROJETO — 27/11/2026, 16:09:19
 
 # CONTEXTO ATUAL DO PROJETO (para o Gemini se situar)
 
@@ -1287,6 +1287,8 @@ export class Bot {
     this.papLevel = 0;
     this.interactT = 0;
     this.points = 500;
+    this.mission = null;
+    this.missionT = 0;
     this.setWeapon('pistol');
   }
 
@@ -1365,12 +1367,28 @@ export class Bot {
     const d = _v.length();
     if (d > 0.08) {
       _v.normalize();
-      bp.addScaledVector(_v, Math.min(speed * dt, d));
+      if (this._detourT > 0) {
+        this._detourT -= dt;
+        bp.x += -_v.z * this._detourSign * speed * dt;
+        bp.z += _v.x * this._detourSign * speed * dt;
+      } else {
+        bp.addScaledVector(_v, Math.min(speed * dt, d));
+      }
       this.moveSpd = speed;
     } else {
       this.moveSpd = 0;
     }
     this.map.resolveCollisions(bp, 0.38);
+    this._progT = (this._progT || 0) + dt;
+    if (this._progT > 0.6) {
+      const prog = Math.hypot(bp.x - (this._refX ?? bp.x), bp.z - (this._refZ ?? bp.z));
+      this._refX = bp.x; this._refZ = bp.z; this._progT = 0;
+      if (!(this._detourT > 0) && prog < speed * 0.18) {
+        this._detourT = 1.2;
+        const toTX = targetPos.x - bp.x, toTZ = targetPos.z - bp.z;
+        this._detourSign = (-_v.z * toTX + _v.x * toTZ) >= 0 ? 1 : -1;
+      }
+    }
     return d;
   }
 
@@ -1398,17 +1416,50 @@ export class Bot {
     return best;
   }
 
+  _pickMission(ctx) {
+    const sh = ctx.shop;
+    if (!sh) return null;
+    const bp = this.root.position;
+    for (const d of sh.doors) {
+      if (!d.isOpen && sh.points() >= d.cost) return { type: 'door', pos: d.position };
+    }
+    const ORDER = { pistol: 0, shotgun: 1, mp5: 2, xm4: 3, ffar: 4, ak47: 5 };
+    for (const wb of sh.wallBuys) {
+      const wid = sh.buyToWeapon[wb.weaponId];
+      if (wid && (ORDER[wid] || 0) > (ORDER[this.weaponId] || 0) && sh.points() >= wb.cost + 400) {
+        return { type: 'wallbuy', pos: wb.position };
+      }
+    }
+    for (const pm of sh.perks) {
+      if (!sh.playerHasPerk(pm.id) && sh.points() >= pm.price + 400) {
+        return { type: 'perk', pos: pm.group.position };
+      }
+    }
+    if (sh.papSys && this.papLevel < 3) {
+      const next = sh.papSys.tiers[this.papLevel + 1];
+      if (next && sh.points() >= next.cost + 400) return { type: 'pap', pos: sh.papPos };
+    }
+    const spots = [
+      ...sh.wallBuys.map(w => w.position),
+      ...sh.perks.map(p => p.group.position),
+      ...sh.doors.map(d => d.position),
+    ];
+    const far = spots.filter(s => s.distanceTo(bp) > 7);
+    return far.length ? { type: 'patrol', pos: far[Math.floor(Math.random() * far.length)] } : null;
+  }
+
   _interact(ctx) {
     const sh = ctx.shop;
     if (!sh) return;
     const bp = this.root.position;
+    const dxz = (p) => Math.hypot(bp.x - p.x, bp.z - p.z);
     for (const d of sh.doors) {
-      if (d.isOpen || bp.distanceTo(d.position) >= 3.0) continue;
+      if (d.isOpen || dxz(d.position) >= 3.0) continue;
       if (sh.tryDoor(d)) { sh.announce(`ALIADO COMPROU ${d.label.toUpperCase()}`); return; }
     }
     const ORDER = { pistol: 0, shotgun: 1, mp5: 2, xm4: 3, ffar: 4, ak47: 5 };
     for (const wb of sh.wallBuys) {
-      if (bp.distanceTo(wb.position) >= 2.8) continue;
+      if (dxz(wb.position) >= 2.8) continue;
       const wid = sh.buyToWeapon[wb.weaponId];
       if (wid && (ORDER[wid] || 0) > (ORDER[this.weaponId] || 0) && sh.points() >= wb.cost + 400) {
         sh.spend(wb.cost);
@@ -1420,7 +1471,7 @@ export class Bot {
       }
     }
     for (const pm of sh.perks) {
-      if (bp.distanceTo(pm.group.position) >= 2.6 || sh.playerHasPerk(pm.id)) continue;
+      if (dxz(pm.group.position) >= 2.6 || sh.playerHasPerk(pm.id)) continue;
       if (sh.points() >= pm.price + 400) {
         sh.spend(pm.price);
         sh.givePerk(pm);
@@ -1428,7 +1479,7 @@ export class Bot {
         return;
       }
     }
-    if (sh.papSys && this.papLevel < 3 && bp.distanceTo(sh.papPos) < 3.0) {
+    if (sh.papSys && this.papLevel < 3 && dxz(sh.papPos) < 3.0) {
       const next = sh.papSys.tiers[this.papLevel + 1];
       if (next && sh.points() >= next.cost + 400) {
         sh.spend(next.cost);
@@ -1535,7 +1586,14 @@ export class Bot {
           this.moveSpd = 0;
         }
       } else {
-        this.moveSpd = 0;
+        this.missionT += dt;
+        if (!this.mission || this.missionT > 25 ||
+            Math.hypot(bp.x - this.mission.pos.x, bp.z - this.mission.pos.z) < 1.7) {
+          this.mission = this._pickMission(ctx);
+          this.missionT = 0;
+        }
+        if (this.mission) this._navigate(dt, this.mission.pos, this.speed);
+        else this.moveSpd = 0;
       }
       this._combat(dt, ctx);
     }

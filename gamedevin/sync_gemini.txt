@@ -1,4 +1,4 @@
-SNAPSHOT DO PROJETO — 27/11/2026, 18:35:45
+SNAPSHOT DO PROJETO — 27/11/2026, 18:41:31
 
 # CONTEXTO ATUAL DO PROJETO (para o Gemini se situar)
 
@@ -1147,8 +1147,8 @@ export const AK47_CONFIG = {
   reserveAmmo: 180,
   reloadTimeMs: 2200,
 
-  hipPosition: new THREE.Vector3(0.112, -0.092, -0.215),
-  hipRotation: new THREE.Euler(0.025, 0.055, 0.14),
+  hipPosition: new THREE.Vector3(0.128, -0.078, -0.335),
+  hipRotation: new THREE.Euler(0.018, 0.05, 0.10),
 
   adsPosition: new THREE.Vector3(0.0, -0.0562, -0.172),
   adsRotation: new THREE.Euler(0.0, 0.0, 0.0),

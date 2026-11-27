@@ -1,4 +1,4 @@
-SNAPSHOT DO PROJETO — 27/11/2026, 18:00:01
+SNAPSHOT DO PROJETO — 27/11/2026, 18:04:12
 
 # CONTEXTO ATUAL DO PROJETO (para o Gemini se situar)
 
@@ -943,8 +943,8 @@ export function createAK47Viewmodel() {
     spentMagGroup.rotation.copy(magGroup.rotation);
     spentMagGroup.scale.copy(magGroup.scale);
     animRoot.add(spentMagGroup);
-    magGroup.position.set(0, -0.35, -0.045);
-    magGroup.rotation.set(0.52, 0, 0);
+    magGroup.position.set(0, -0.32, 0.055);
+    magGroup.rotation.set(-0.55, 0, 0);
     playAK47ReloadSound();
   };
 
@@ -1051,31 +1051,31 @@ export function createAK47Viewmodel() {
       }
 
       if (t < 0.10) {
-        magGroup.position.set(0, -0.35, -0.045);
-        magGroup.rotation.set(0.52, 0, 0);
+        magGroup.position.set(0, -0.32, 0.055);
+        magGroup.rotation.set(-0.55, 0, 0);
       } else if (t < 0.22) {
         const k = (t - 0.10) / 0.12;
         const ease = 1 - Math.pow(1 - k, 2.2);
-        magGroup.position.set(0, THREE.MathUtils.lerp(-0.35, -0.032, ease), THREE.MathUtils.lerp(-0.045, -0.026, ease));
-        magGroup.rotation.set(0.52, 0, 0);
+        magGroup.position.set(0, THREE.MathUtils.lerp(-0.32, -0.05, ease), THREE.MathUtils.lerp(0.055, 0.018, ease));
+        magGroup.rotation.set(-0.55, 0, 0);
       } else if (t < 0.55) {
         if (!state.spentEjected && spentMagGroup) {
           state.spentEjected = true;
-          spentMagVel.set(0.55, 0.28, -1.05);
-          spentMagAngVel.set(-9.5, 3.0, 7.2);
+          spentMagVel.set(0.38, -0.55, -0.95);
+          spentMagAngVel.set(-9.0, 2.5, 5.5);
         }
         const k = (t - 0.22) / 0.33;
         if (k < 0.45) {
           const p = k / 0.45;
           const ease = p * p * (3 - 2 * p);
-          magGroup.position.set(0, THREE.MathUtils.lerp(-0.032, -0.006, ease), THREE.MathUtils.lerp(-0.026, -0.016, ease));
-          magGroup.rotation.set(THREE.MathUtils.lerp(0.52, 0.34, ease), 0, 0);
+          magGroup.position.set(0, THREE.MathUtils.lerp(-0.05, -0.006, ease), THREE.MathUtils.lerp(0.018, -0.006, ease));
+          magGroup.rotation.set(THREE.MathUtils.lerp(-0.55, -0.32, ease), 0, 0);
         } else {
           const p = (k - 0.45) / 0.55;
           const ease = 1 - Math.pow(1 - p, 2.6);
           const tap = p > 0.85 ? Math.sin(((p - 0.85) / 0.15) * Math.PI) * 0.006 : 0;
-          magGroup.position.set(0, THREE.MathUtils.lerp(-0.006, 0.002, ease) + tap, THREE.MathUtils.lerp(-0.016, -0.012, ease));
-          magGroup.rotation.set(0.34 * (1 - ease), 0, 0);
+          magGroup.position.set(0, THREE.MathUtils.lerp(-0.006, 0.002, ease) + tap, THREE.MathUtils.lerp(-0.006, -0.012, ease));
+          magGroup.rotation.set(-0.32 * (1 - ease), 0, 0);
         }
       } else {
         const tap = t < 0.60 ? Math.sin(((t - 0.55) / 0.05) * Math.PI) * 0.006 : 0;
@@ -1089,7 +1089,7 @@ export function createAK47Viewmodel() {
 
       if (state.spentEjected && spentMagGroup) {
         spentMagGroup.position.addScaledVector(spentMagVel, clampedDt);
-        spentMagVel.y -= 4.2 * clampedDt;
+        spentMagVel.y -= 6.0 * clampedDt;
         spentMagGroup.rotation.x += spentMagAngVel.x * clampedDt;
         spentMagGroup.rotation.y += spentMagAngVel.y * clampedDt;
         spentMagGroup.rotation.z += spentMagAngVel.z * clampedDt;

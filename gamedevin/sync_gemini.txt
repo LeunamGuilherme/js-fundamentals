@@ -1,4 +1,4 @@
-SNAPSHOT DO PROJETO — 27/11/2026, 13:16:19
+SNAPSHOT DO PROJETO — 27/11/2026, 13:22:02
 
 # CONTEXTO ATUAL DO PROJETO (para o Gemini se situar)
 
@@ -5484,7 +5484,7 @@ const weaponSlots = { Digit1: 'pistol', Digit2: 'mp5', Digit3: 'shotgun', Digit4
 let current = 'ak47';
 let owned = new Set(['pistol', 'ak47']);
 let fireTimer = 0, mouseDown = false, ads = false, triggerFree = true;
-let landSlowT = 0; // penalidade de aterrissagem (anti-bhop estilo CoD Zombies)
+let landSlowT = 0, takeoffMaxSpeed = 5.6, jumpCd = 0, sinceLastLand = 9, jumpChain = 0, jumpPressed = false;
 let recoilPitch = 0, regenWait = 0, regenTick = 0;
 
 // ---------- zumbis / rounds ----------
@@ -5599,6 +5599,7 @@ function collectPowerup(kind) {
 const keys = {};
 addEventListener('keydown', e => {
   keys[e.code] = true;
+  if (e.code === 'Space' && !e.repeat && (document.pointerLockElement || location.search.includes('vm'))) jumpPressed = true;
   if (e.code === 'KeyR') tryReload();
   if (e.code === 'KeyX') vm && vm.inspect();
   const slot = weaponSlots[e.code];
@@ -5650,7 +5651,7 @@ const startEl = document.getElementById('start');
 if (location.search.includes('vm')) startEl.style.display = 'none';
 // debug: ?papnear teleporta pra frente da máquina; ?papup=N aplica N tiers na arma atual
 if (location.search.includes('papnear')) { map.unlockedZones.add('PAP_ROOM'); player.pos.set(0, 0, -15.2); player.yaw = 0; player.points = 50000; }
-window.__dbg = () => ({ pos: player.pos.toArray(), cam: camera.position.toArray(), hp: player.hp });
+window.__dbg = () => ({ pos: player.pos.toArray(), cam: camera.position.toArray(), hp: player.hp, hspd: Math.hypot(player.vel.x, player.vel.z), vely: player.vel.y, air: !player.onGround, takeoffMax: takeoffMaxSpeed, chain: jumpChain });
 window.__info = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geoms: renderer.info.memory.geometries, tex: renderer.info.memory.textures, progs: renderer.info.programs?.length, zombies: zombies.length });
 window.__hurt = (n = 20) => { player.hp -= n; regenWait = 4; regenTick = 0; hud.hp(player.hp, player.maxHp); };
 let pendingPap = parseInt((location.search.match(/papup=(\d)/) || [])[1] || '0', 10);
@@ -5884,26 +5885,47 @@ function loop() {
   if ((document.pointerLockElement || location.search.includes('vm')) && player.hp > 0) {
     // movimento
     player.crouch = keys['KeyC'] || keys['ControlLeft'];
-    player.sprinting = keys['ShiftLeft'] && !player.crouch && !ads;
+    player.sprinting = keys['ShiftLeft'] && !player.crouch && !ads && landSlowT <= 0;
     landSlowT = Math.max(0, landSlowT - dt);
-    const spd = (player.crouch ? 3.4 : player.sprinting ? 9.5 : 5.6) * (landSlowT > 0 ? 0.55 : 1);
+    const spd = player.crouch ? 3.4 : player.sprinting ? 9.5 : 5.6;
     const f = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
     const r = new THREE.Vector3(-f.z, 0, f.x);
-    const mv = new THREE.Vector3();
-    if (keys['KeyW']) mv.add(f);
-    if (keys['KeyS']) mv.sub(f);
-    if (keys['KeyD']) mv.add(r);
-    if (keys['KeyA']) mv.sub(r);
-    if (mv.lengthSq() > 0) mv.normalize().multiplyScalar(spd);
-    player.pos.addScaledVector(mv, dt);
+    const wishDir = new THREE.Vector3();
+    if (keys['KeyW']) wishDir.add(f);
+    if (keys['KeyS']) wishDir.sub(f);
+    if (keys['KeyD']) wishDir.add(r);
+    if (keys['KeyA']) wishDir.sub(r);
+    if (wishDir.lengthSq() > 0) wishDir.normalize();
+    const rate = player.onGround ? 40 : 10;
+    player.vel.x += (wishDir.x * spd - player.vel.x) * Math.min(1, rate * dt);
+    player.vel.z += (wishDir.z * spd - player.vel.z) * Math.min(1, rate * dt);
+    if (!player.onGround) {
+      const h = Math.hypot(player.vel.x, player.vel.z);
+      if (h > takeoffMaxSpeed) { const k = takeoffMaxSpeed / h; player.vel.x *= k; player.vel.z *= k; }
+    }
+    player.pos.x += player.vel.x * dt;
+    player.pos.z += player.vel.z * dt;
 
-    // pulo + gravidade — sem bunny hop: aterrissar pesa (slowdown + bloqueio de re-pulo)
-    if (keys['Space'] && player.onGround && landSlowT <= 0) { player.vel.y = 4.6; player.onGround = false; }
+    jumpCd = Math.max(0, jumpCd - dt);
+    sinceLastLand += dt;
+    if (jumpPressed && player.onGround && jumpCd <= 0 && landSlowT <= 0) {
+      jumpChain = sinceLastLand < 0.85 ? Math.min(jumpChain + 1, 2) : 0;
+      player.vel.y = 4.6 * [1, 0.68, 0.48][jumpChain];
+      player.onGround = false;
+      jumpCd = 0.25;
+      takeoffMaxSpeed = jumpChain > 0 ? 5.6 : Math.min(Math.max(5.6, Math.hypot(player.vel.x, player.vel.z)), 9.5);
+    }
+    jumpPressed = false;
     player.vel.y -= 12 * dt;
     player.pos.y += player.vel.y * dt;
     if (player.pos.y <= 0) {
-      if (!player.onGround && player.vel.y < -3) landSlowT = 0.4; // aterrissagem dura cobra velocidade
-      player.pos.y = 0; player.vel.y = 0; player.onGround = true;
+      const impact = player.vel.y;
+      player.pos.y = 0; player.vel.y = 0;
+      if (!player.onGround) {
+        player.onGround = true;
+        sinceLastLand = 0;
+        if (impact < -3) { player.vel.x *= 0.68; player.vel.z *= 0.68; landSlowT = 0.32; }
+      }
     }
 
     collide();

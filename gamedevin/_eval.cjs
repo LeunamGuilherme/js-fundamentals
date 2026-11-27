@@ -39,7 +39,7 @@ async function main() {
   };
   await send('Page.navigate', { url });
   await sleep(wait);
-  const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true });
+  const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true });
   console.log(JSON.stringify(r.result && r.result.value !== undefined ? r.result.value : r, null, 1));
   const shot = await send('Page.captureScreenshot', { format: 'png' });
   fs.writeFileSync(process.argv[5] || '_eval.png', Buffer.from(shot.data, 'base64'));

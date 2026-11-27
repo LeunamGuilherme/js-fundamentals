@@ -94,8 +94,9 @@ const weapons = {
 // ids dos wall buys do mapa -> armas internas
 const buyToWeapon = { olympia: 'shotgun', mp5: 'mp5', xm4: 'xm4', ffar1: 'ffar', ak47: 'ak47' };
 const weaponSlots = { Digit1: 'pistol', Digit2: 'mp5', Digit3: 'shotgun', Digit4: 'ffar', Digit5: 'xm4', Digit6: 'ak47' };
-let current = 'pistol';
-let owned = new Set(['pistol']);
+// convenção: arma nova implementada vira a arma inicial (facilita testar) — Glock fica de secundária
+let current = 'ak47';
+let owned = new Set(['pistol', 'ak47']);
 let fireTimer = 0, mouseDown = false, ads = false, triggerFree = true;
 let recoilPitch = 0, regenWait = 0, regenTick = 0;
 

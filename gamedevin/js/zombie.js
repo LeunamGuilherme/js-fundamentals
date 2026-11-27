@@ -77,7 +77,7 @@ export class Zombie {
     this.hp = this.maxHp;
     this.speed = Math.min(2.0 + round * 0.28, 5.2) * (0.9 + Math.random() * 0.2);
     this.damage = Math.min(14 + (round - 1) * 4, 40);
-    this.attackCd = 0;
+    this.attackCd = Math.random() * 0.6;
     this.walkT = Math.random() * 10;
     this.groundY = 0; // altura do piso sob o zumbi (moveZombie atualiza p/ escadas)
     this.dead = false;
@@ -123,13 +123,11 @@ export class Zombie {
     }
 
     // ataca só depois de pular a janela e estar em alcance 3D (movimento é do map.moveZombie)
+    this.attackCd -= dt;
     const dy = Math.abs(playerPos.y - this.root.position.y);
-    if (this.hasEnteredArena && dist <= 1.3 && dy < 1.6) {
-      this.attackCd -= dt;
-      if (this.attackCd <= 0) {
-        this.attackCd = 0.9;
-        onAttack(this.damage);
-      }
+    if (this.hasEnteredArena && dist <= 1.3 && dy < 1.6 && this.attackCd <= 0) {
+      this.attackCd = 1.0;
+      onAttack(this.damage);
     }
 
     // marcha: pernas alternadas, braços balançam, cabeça treme, mandíbula abre/fecha

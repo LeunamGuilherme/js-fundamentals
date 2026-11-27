@@ -1,4 +1,4 @@
-SNAPSHOT DO PROJETO — 27/11/2026, 13:54:15
+SNAPSHOT DO PROJETO — 27/11/2026, 14:09:16
 
 # CONTEXTO ATUAL DO PROJETO (para o Gemini se situar)
 
@@ -6495,7 +6495,7 @@ export class Zombie {
     this.hp = this.maxHp;
     this.speed = Math.min(2.0 + round * 0.28, 5.2) * (0.9 + Math.random() * 0.2);
     this.damage = Math.min(14 + (round - 1) * 4, 40);
-    this.attackCd = 0;
+    this.attackCd = Math.random() * 0.6;
     this.walkT = Math.random() * 10;
     this.groundY = 0; // altura do piso sob o zumbi (moveZombie atualiza p/ escadas)
     this.dead = false;
@@ -6541,13 +6541,11 @@ export class Zombie {
     }
 
     // ataca só depois de pular a janela e estar em alcance 3D (movimento é do map.moveZombie)
+    this.attackCd -= dt;
     const dy = Math.abs(playerPos.y - this.root.position.y);
-    if (this.hasEnteredArena && dist <= 1.3 && dy < 1.6) {
-      this.attackCd -= dt;
-      if (this.attackCd <= 0) {
-        this.attackCd = 0.9;
-        onAttack(this.damage);
-      }
+    if (this.hasEnteredArena && dist <= 1.3 && dy < 1.6 && this.attackCd <= 0) {
+      this.attackCd = 1.0;
+      onAttack(this.damage);
     }
 
     // marcha: pernas alternadas, braços balançam, cabeça treme, mandíbula abre/fecha
@@ -6738,6 +6736,7 @@ function spawnZombie() {
     dog.isClimbingWindow = false;
     dog.climbProgress = 0;
     dog.dead = false;
+    dog.attackCooldown = Math.random() * 0.6;
     dog.hit = (dmg, isHead) => {
       if (dog.dead) return null;
       dog.hp -= isHead ? dmg * 2 : dmg;
@@ -7287,12 +7286,14 @@ function loop() {
         alive = !z.dead;
         if (alive) {
           z.updateAnimation(dt, true);
+          z.attackCooldown -= dt;
           if (tgt) {
             const dxd = tgt.pos.x - z.root.position.x, dzd = tgt.pos.z - z.root.position.z;
             const dd = Math.hypot(dxd, dzd), ddy = Math.abs(tgt.pos.y - z.root.position.y);
-            if (z.hasEnteredArena && dd < 1.45 && ddy < 1.35) {
-              z.attackCooldown -= dt;
-              if (z.attackCooldown <= 0) { z.attackCooldown = 0.9; z.triggerAttack(); tgt.hurt(z.damage); }
+            if (z.hasEnteredArena && dd < 1.45 && ddy < 1.35 && z.attackCooldown <= 0) {
+              z.attackCooldown = 1.0;
+              z.triggerAttack();
+              tgt.hurt(z.damage);
             }
           }
         }

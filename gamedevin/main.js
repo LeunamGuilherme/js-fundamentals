@@ -165,6 +165,7 @@ function spawnZombie() {
     dog.isClimbingWindow = false;
     dog.climbProgress = 0;
     dog.dead = false;
+    dog.attackCooldown = Math.random() * 0.6;
     dog.hit = (dmg, isHead) => {
       if (dog.dead) return null;
       dog.hp -= isHead ? dmg * 2 : dmg;
@@ -714,12 +715,14 @@ function loop() {
         alive = !z.dead;
         if (alive) {
           z.updateAnimation(dt, true);
+          z.attackCooldown -= dt;
           if (tgt) {
             const dxd = tgt.pos.x - z.root.position.x, dzd = tgt.pos.z - z.root.position.z;
             const dd = Math.hypot(dxd, dzd), ddy = Math.abs(tgt.pos.y - z.root.position.y);
-            if (z.hasEnteredArena && dd < 1.45 && ddy < 1.35) {
-              z.attackCooldown -= dt;
-              if (z.attackCooldown <= 0) { z.attackCooldown = 0.9; z.triggerAttack(); tgt.hurt(z.damage); }
+            if (z.hasEnteredArena && dd < 1.45 && ddy < 1.35 && z.attackCooldown <= 0) {
+              z.attackCooldown = 1.0;
+              z.triggerAttack();
+              tgt.hurt(z.damage);
             }
           }
         }

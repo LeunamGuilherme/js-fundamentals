@@ -98,6 +98,7 @@ const weaponSlots = { Digit1: 'pistol', Digit2: 'mp5', Digit3: 'shotgun', Digit4
 let current = 'ak47';
 let owned = new Set(['pistol', 'ak47']);
 let fireTimer = 0, mouseDown = false, ads = false, triggerFree = true;
+let landSlowT = 0; // penalidade de aterrissagem (anti-bhop estilo CoD Zombies)
 let recoilPitch = 0, regenWait = 0, regenTick = 0;
 
 // ---------- zumbis / rounds ----------
@@ -505,7 +506,8 @@ function loop() {
     // movimento
     player.crouch = keys['KeyC'] || keys['ControlLeft'];
     player.sprinting = keys['ShiftLeft'] && !player.crouch && !ads;
-    const spd = player.crouch ? 3.4 : player.sprinting ? 9.5 : 5.6;
+    landSlowT = Math.max(0, landSlowT - dt);
+    const spd = (player.crouch ? 3.4 : player.sprinting ? 9.5 : 5.6) * (landSlowT > 0 ? 0.55 : 1);
     const f = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
     const r = new THREE.Vector3(-f.z, 0, f.x);
     const mv = new THREE.Vector3();
@@ -516,11 +518,14 @@ function loop() {
     if (mv.lengthSq() > 0) mv.normalize().multiplyScalar(spd);
     player.pos.addScaledVector(mv, dt);
 
-    // pulo + gravidade
-    if (keys['Space'] && player.onGround) { player.vel.y = 4.6; player.onGround = false; }
+    // pulo + gravidade — sem bunny hop: aterrissar pesa (slowdown + bloqueio de re-pulo)
+    if (keys['Space'] && player.onGround && landSlowT <= 0) { player.vel.y = 4.6; player.onGround = false; }
     player.vel.y -= 12 * dt;
     player.pos.y += player.vel.y * dt;
-    if (player.pos.y <= 0) { player.pos.y = 0; player.vel.y = 0; player.onGround = true; }
+    if (player.pos.y <= 0) {
+      if (!player.onGround && player.vel.y < -3) landSlowT = 0.4; // aterrissagem dura cobra velocidade
+      player.pos.y = 0; player.vel.y = 0; player.onGround = true;
+    }
 
     collide();
 

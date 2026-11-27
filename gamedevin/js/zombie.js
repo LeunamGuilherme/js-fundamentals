@@ -1,14 +1,74 @@
-// Zumbi: modelo procedural detalhado + perseguição + dano escalonado por round
+// Zumbi: modelo articulado + marcha animada + perseguição + dano escalonado por round
 import * as THREE from 'three';
-import { createZombie } from './zombie_model.js';
 
-const SKINS = ['#6f8f52', '#5a7a4a', '#77825a', '#6b8a55', '#4e6e42'];
+const SKIN = [0x5a7a4a, 0x6b8a55, 0x4e6e42, 0x77825a];
+const SHIRT = [0x3a3f45, 0x4a3f3a, 0x3f4a52, 0x55503f];
+
+function limb(w, h, d, color, x, y, z) {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  const m = new THREE.Mesh(
+    new THREE.BoxGeometry(w, h, d),
+    new THREE.MeshStandardMaterial({ color, roughness: 0.85 })
+  );
+  m.position.y = -h / 2; // pivô no topo (ombro/quadril)
+  g.add(m);
+  return g;
+}
+
+function makeZombie() {
+  const skin = SKIN[Math.floor(Math.random() * SKIN.length)];
+  const shirt = SHIRT[Math.floor(Math.random() * SHIRT.length)];
+  const root = new THREE.Group();
+
+  // torso levemente curvado
+  const torso = new THREE.Mesh(
+    new THREE.BoxGeometry(0.62, 0.75, 0.34),
+    new THREE.MeshStandardMaterial({ color: shirt, roughness: 0.9 })
+  );
+  torso.position.y = 1.12;
+  torso.rotation.x = 0.18;
+  root.add(torso);
+
+  // cabeça + mandíbula + olhos neon
+  const headG = new THREE.Group();
+  headG.position.set(0, 1.62, 0.05);
+  const head = new THREE.Mesh(
+    new THREE.BoxGeometry(0.34, 0.36, 0.34),
+    new THREE.MeshStandardMaterial({ color: skin, roughness: 0.85 })
+  );
+  head.position.y = 0.18;
+  const jaw = new THREE.Mesh(
+    new THREE.BoxGeometry(0.26, 0.1, 0.28),
+    new THREE.MeshStandardMaterial({ color: skin, roughness: 0.85 })
+  );
+  jaw.position.set(0, 0.0, 0.04);
+  const eyeMat = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, emissive: 0xff3020, emissiveIntensity: 2.2 });
+  const e1 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.02), eyeMat);
+  const e2 = e1.clone();
+  e1.position.set(-0.08, 0.22, 0.175); e2.position.set(0.08, 0.22, 0.175);
+  headG.add(head, jaw, e1, e2);
+  root.add(headG);
+
+  // braços estendidos à frente (pivô no ombro)
+  const armL = limb(0.16, 0.62, 0.16, skin, -0.4, 1.42, 0.1);
+  const armR = limb(0.16, 0.62, 0.16, skin, 0.4, 1.42, 0.1);
+  armL.rotation.x = -Math.PI / 2 + 0.25;
+  armR.rotation.x = -Math.PI / 2 + 0.2;
+  root.add(armL, armR);
+
+  // pernas (pivô no quadril)
+  const lL = limb(0.2, 0.72, 0.2, 0x2c3038, -0.16, 0.75, 0);
+  const lR = limb(0.2, 0.72, 0.2, 0x2c3038, 0.16, 0.75, 0);
+  root.add(lL, lR);
+
+  return { root, headG, jaw, armL, armR, legL: lL, legR: lR, head };
+}
 
 export class Zombie {
   constructor(scene, pos, round) {
-    this.model = createZombie({ seed: (Math.random() * 0xffff) | 0, skin: SKINS[(Math.random() * SKINS.length) | 0] });
-    this.root = this.model.group;
-    this.root.scale.setScalar(0.95 + Math.random() * 0.12);
+    const r = makeZombie();
+    Object.assign(this, r);
     this.root.position.copy(pos);
     scene.add(this.root);
     this.scene = scene;
@@ -18,10 +78,10 @@ export class Zombie {
     this.speed = Math.min(2.0 + round * 0.28, 5.2) * (0.9 + Math.random() * 0.2);
     this.damage = Math.min(14 + (round - 1) * 4, 40);
     this.attackCd = Math.random() * 0.6;
+    this.walkT = Math.random() * 10;
     this.groundY = 0; // altura do piso sob o zumbi (moveZombie atualiza p/ escadas)
     this.dead = false;
     this.deathT = -1;
-    this._lastPos = pos.clone();
   }
 
   // retorna 'kill' | 'hit' | null ; headshot = multiplicador
@@ -29,6 +89,14 @@ export class Zombie {
     if (this.dead) return null;
     this.hp -= isHead ? dmg * 2 : dmg;
     if (this.hp <= 0) { this.die(); return 'kill'; }
+    // flash de dano (restaura cor e intensidade originais)
+    this.root.traverse(o => {
+      if (o.material && o.material.emissive) {
+        const c0 = o.material.emissive.getHex(), i0 = o.material.emissiveIntensity;
+        o.material.emissive.setHex(0x881111); o.material.emissiveIntensity = 0.8;
+        setTimeout(() => { o.material.emissive.setHex(c0); o.material.emissiveIntensity = i0; }, 70);
+      }
+    });
     return 'hit';
   }
 
@@ -62,12 +130,19 @@ export class Zombie {
       onAttack(this.damage);
     }
 
-    const moved = this.root.position.distanceToSquared(this._lastPos);
-    this._lastPos.copy(this.root.position);
-    this.model.setState(this.hasEnteredArena && dist <= 1.8 ? 'attack' : moved > 1e-4 ? 'walk' : 'idle');
-    this.model.speed = this.speed;
-    this.model.update(dt);
-    if (!this.isClimbingWindow) this.root.position.y = this.groundY;
+    // marcha: pernas alternadas, braços balançam, cabeça treme, mandíbula abre/fecha
+    this.walkT += dt * this.speed * 2.4;
+    const s = Math.sin(this.walkT), c = Math.cos(this.walkT);
+    this.legL.rotation.x = s * 0.55;
+    this.legR.rotation.x = -s * 0.55;
+    this.armL.rotation.x = -Math.PI / 2 + 0.25 + s * 0.12;
+    this.armR.rotation.x = -Math.PI / 2 + 0.2 - s * 0.12;
+    this.armL.rotation.z = 0.15 + c * 0.08;
+    this.armR.rotation.z = -0.15 - c * 0.08;
+    this.headG.rotation.z = s * 0.1;
+    this.headG.rotation.x = 0.15 + Math.sin(this.walkT * 0.5) * 0.06;
+    this.jaw.position.y = -0.01 - Math.abs(c) * 0.045;
+    if (!this.isClimbingWindow) this.root.position.y = this.groundY + Math.abs(s) * 0.05;
     return true;
   }
 }

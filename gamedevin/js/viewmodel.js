@@ -1,6 +1,7 @@
 // Viewmodel: arma em primeira pessoa — pose hip estilo MW2019, ADS, bob,
 // recuo de ferrolho animado, muzzle flash, ejeção de cápsula, inspeção (X)
 import * as THREE from 'three';
+import { createAK47Viewmodel, AK47_CONFIG } from './ak47.js';
 
 const PALETTE = {
   slide_black: 0x1b1d20, ridge: 0x3d4146, frame_fde: 0xa68f68, frame_dark: 0x8e7952,
@@ -1071,6 +1072,31 @@ function buildFfar() {
   return { group: g, sightY: 0.088, muzzleZ: -0.48, magG, arms, handL: arms.leftHand, handL0: arms.leftHand.position.clone(), moveHandL: p => arms.moveLeftHand(p), anchors };
 }
 
+// ---------- AK-47 (modelo autônomo de js/ak47.js — equip/reload/blowback internos) ----------
+function buildAk47() {
+  const g = createAK47Viewmodel();
+  const anchors = {
+    leftHandTarget: { pos: AK47_CONFIG.leftHandOffset },
+    rightHandTarget: { pos: AK47_CONFIG.rightHandOffset },
+  };
+  const arms = createTacticalArms();
+  arms.applyWeaponPose({
+    leftHandOffset: anchors.leftHandTarget.pos,
+    rightHandOffset: anchors.rightHandTarget.pos,
+    leftElbow: new THREE.Vector3(-0.5, -0.32, 0.05),
+    rightElbow: new THREE.Vector3(0.3, -0.42, 0.32),
+  });
+  g.add(arms);
+  return {
+    group: g, sightY: 0.056, muzzleZ: -0.478,
+    arms, handL: arms.leftHand, handL0: arms.leftHand.position.clone(),
+    moveHandL: p => arms.moveLeftHand(p), anchors,
+    ownAnims: true, // coreografia própria (animRoot): saque, recarga rock-and-lock, blowback
+    followHandL: true,
+    triggerBlowback: () => g.triggerFire(),
+  };
+}
+
 // ---------- pistola: Glock 19X procedural (frame extrudado contínuo) ----------
 
 // ferrolho bronze acetinado: gradiente + linha de brilho + 7 serrilhados + gravação
@@ -1275,11 +1301,13 @@ export async function createViewModel(camera) {
   const olympia = buildOlympia();
   const xm4 = buildXm4();
   const ffar = buildFfar();
-  holder.add(pistol.group, mp5.group, olympia.group, xm4.group, ffar.group);
+  const ak47 = buildAk47();
+  holder.add(pistol.group, mp5.group, olympia.group, xm4.group, ffar.group, ak47.group);
   mp5.group.visible = false;
   olympia.group.visible = false;
   xm4.group.visible = false;
   ffar.group.visible = false;
+  ak47.group.visible = false;
 
   // muzzle flash
   const flashTex = (() => {
@@ -1315,8 +1343,9 @@ export async function createViewModel(camera) {
     olympia: { pos: new THREE.Vector3(0.135, -0.24, -0.62), rot: new THREE.Euler(0.05, 0.1, 0.21), adsPos: new THREE.Vector3(0, -0.052, -0.5) },
     xm4: { pos: new THREE.Vector3(0.135, -0.155, -0.42), rot: new THREE.Euler(0.03, 0.045, 0.21), adsPos: new THREE.Vector3(0, -0.072, -0.3) },
     ffar: { pos: new THREE.Vector3(0.13, -0.16, -0.4), rot: new THREE.Euler(0.025, 0.04, 0.22), adsPos: new THREE.Vector3(0, -0.088, -0.28) },
+    ak47: { pos: AK47_CONFIG.hipPosition, rot: AK47_CONFIG.hipRotation, adsPos: AK47_CONFIG.adsPosition },
   };
-  const MODELS = { pistol, mp5, olympia, xm4, ffar };
+  const MODELS = { pistol, mp5, olympia, xm4, ffar, ak47 };
 
   const st = {
     weapon: 'pistol', adsDamp: 0, kick: 0, slideT: -1, slideLocked: false,
@@ -1332,6 +1361,7 @@ export async function createViewModel(camera) {
     setWeapon(name) {
       st.weapon = name;
       for (const [k, m] of Object.entries(MODELS)) m.group.visible = k === name;
+      if (MODELS[name].ownAnims) MODELS[name].group.triggerEquip();
     },
 
     shoot(power = 1) {
@@ -1356,14 +1386,18 @@ export async function createViewModel(camera) {
       holder.add(s); shells.push(s);
     },
 
-    reload(dur) { st.reloadT = 0; st.reloadDur = dur; st.slideLocked = false; },
+    reload(dur) {
+      st.reloadT = 0; st.reloadDur = dur; st.slideLocked = false;
+      if (MODELS[st.weapon].ownAnims) MODELS[st.weapon].group.triggerReload();
+    },
     inspect() { if (st.inspectT < 0 && st.reloadT < 0) st.inspectT = 0; },
     setSlideLocked(b) { st.slideLocked = b; },
 
     update(dt, input) {
       const P = POSES[st.weapon];
       const M = MODELS[st.weapon].group;
-      if (M.updateAnimation) M.updateAnimation(dt);
+      if (M.updateAnimation) M.updateAnimation(dt, input.ads);
+      if (MODELS[st.weapon].followHandL) MODELS[st.weapon].moveHandL(MODELS[st.weapon].group.getLeftHandOffset());
 
       // ADS / sprint damping
       st.adsDamp += ((input.ads ? 1 : 0) - st.adsDamp) * Math.min(1, dt * 12);
@@ -1446,6 +1480,8 @@ export async function createViewModel(camera) {
           mp5.moveHandL(hp);
           // maneta: puxa 70%→80%, solta/slap 80%→86%
           mp5.maneta.position.z = -0.192 + 0.03 * sm(seg(0.7, 0.8)) * (1 - sm(seg(0.8, 0.86)));
+        } else if (st.weapon === 'ak47') {
+          // coreografia interna do modelo (animRoot): rock-and-lock + rack do ferrolho
         } else {
           const d = Math.sin(Math.min(t * 1.35, 1) * Math.PI);
           pos.y -= d * 0.13; rot.x -= d * 0.5; rot.z += d * 0.2;

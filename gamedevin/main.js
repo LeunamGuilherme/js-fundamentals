@@ -7,6 +7,7 @@ import { makePerkMachine, makeMysteryBox } from './js/machines.js';
 import { PERKS, applyPerk } from './js/perks.js';
 import { PackAPunchSystem } from './js/pap.js';
 import { ZombiesMapManager } from './js/map.js';
+import { playAK47Shot } from './js/ak47.js';
 
 // ---------- cena (crepúsculo — vibe CoD Zombies) ----------
 const scene = new THREE.Scene();
@@ -51,6 +52,7 @@ const mbox = makeMysteryBox(scene, {
     { id: 'xm4', name: 'XM4' },
     { id: 'mp5', name: 'MP5 SD' },
     { id: 'ffar', name: 'FFAR 1' },
+    { id: 'ak47', name: 'AK-47' },
     { id: 'pistol', name: 'GLOCK 19X' },
   ],
 });
@@ -87,10 +89,11 @@ const weapons = {
   shotgun: { name: 'OLYMPIA', mag: 2, magSize: 2, reserve: 38, reserveMax: 38, damage: 26, fireInterval: 0.3, reloadTime: 1.5, auto: false, spread: 0.035, pellets: 8, recoil: 0.06, knockback: 0.14, vm: 'olympia' },
   xm4: { name: 'XM4', mag: 30, magSize: 30, reserve: 180, reserveMax: 180, damage: 34, fireInterval: 0.085, reloadTime: 1.85, auto: true, spread: 0.012, pellets: 1, recoil: 0.011, vm: 'xm4' },
   ffar: { name: 'FFAR 1', mag: 25, magSize: 25, reserve: 175, reserveMax: 175, damage: 30, fireInterval: 0.066, reloadTime: 1.95, auto: true, spread: 0.015, pellets: 1, recoil: 0.009, vm: 'ffar' },
+  ak47: { name: 'AK-47', mag: 30, magSize: 30, reserve: 180, reserveMax: 180, damage: 42, fireInterval: 0.1, reloadTime: 2.15, auto: true, spread: 0.016, pellets: 1, recoil: 0.016, vm: 'ak47' },
 };
 // ids dos wall buys do mapa -> armas internas
-const buyToWeapon = { olympia: 'shotgun', mp5: 'mp5', xm4: 'xm4', ffar1: 'ffar' };
-const weaponSlots = { Digit1: 'pistol', Digit2: 'mp5', Digit3: 'shotgun', Digit4: 'ffar', Digit5: 'xm4' };
+const buyToWeapon = { olympia: 'shotgun', mp5: 'mp5', xm4: 'xm4', ffar1: 'ffar', ak47: 'ak47' };
+const weaponSlots = { Digit1: 'pistol', Digit2: 'mp5', Digit3: 'shotgun', Digit4: 'ffar', Digit5: 'xm4', Digit6: 'ak47' };
 let current = 'pistol';
 let owned = new Set(['pistol']);
 let fireTimer = 0, mouseDown = false, ads = false, triggerFree = true;
@@ -222,7 +225,7 @@ function switchWeapon(id) {
   vm.setSlideLocked(false);
   hud.ammo(w.mag, w.reserve, w.name);
 }
-const slotOrder = ['pistol', 'ffar', 'mp5', 'shotgun', 'xm4'];
+const slotOrder = ['pistol', 'ffar', 'mp5', 'shotgun', 'xm4', 'ak47'];
 addEventListener('wheel', e => {
   if (!document.pointerLockElement || !vm || vm.busy) return;
   const list = slotOrder.filter(id => owned.has(id));
@@ -416,6 +419,7 @@ function shoot() {
   w.mag--;
   if (current === 'pistol' || current === 'xm4' || current === 'ffar') sfx(Math.random() < 0.5 ? 'x16_shot.wav' : 'x16_shot2.wav', 0.75);
   else if (current === 'shotgun') sfx(Math.random() < 0.5 ? 'b12_shot.wav' : 'b12_shot2.wav', 0.9);
+  else if (current === 'ak47') playAK47Shot();
   if (w.mag === 0 && current === 'pistol') vm.setSlideLocked(true);
   hud.ammo(w.mag, w.reserve);
   vm.shoot(w.recoil * 83);
@@ -675,6 +679,11 @@ function loop() {
 createViewModel(camera).then(v => {
   vm = v;
   vm.setWeapon(weapons[current].vm);
+  if (location.search.includes('ak')) {
+    owned.add('ak47'); current = 'ak47';
+    vm.setWeapon('ak47');
+    hud.ammo(weapons.ak47.mag, weapons.ak47.reserve, weapons.ak47.name);
+  }
   while (pendingPap-- > 0) {
     const w = weapons[current];
     papSys.upgradeWeapon(w);

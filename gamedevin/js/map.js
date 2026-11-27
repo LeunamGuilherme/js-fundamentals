@@ -600,6 +600,18 @@ export class ZombiesMapManager {
       rotY: -Math.PI / 2,
     });
 
+    // Wall Buy: AK-47 (2000 pts) — parede oeste do pátio, de frente pra área de treino
+    this._addWallBuy({
+      weaponId: 'ak47',
+      weaponName: 'AK-47',
+      cost: 2000,
+      ammoCost: 1000,
+      x: -7.55,
+      y: 1.55,
+      z: -5,
+      rotY: Math.PI / 2,
+    });
+
     // PORTÃO 4: Pátio -> Câmara Pack-a-Punch (1250 pts)
     this._addBuyableDoor({
       id: 'door_pap_east',

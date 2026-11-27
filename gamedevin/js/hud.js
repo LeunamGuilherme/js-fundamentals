@@ -1,0 +1,64 @@
+// HUD: pontos, vida, munição, round, perks, prompts, hitmarker, dano
+const $ = id => document.getElementById(id);
+
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X',
+  'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX'];
+
+export const hud = {
+  points(v) { $('points').textContent = v; },
+  hp(v, max = 100) {
+    $('hp').textContent = Math.max(0, Math.ceil(v));
+    $('hpbar').firstElementChild.style.width = Math.max(0, v / max * 100) + '%';
+  },
+  ammo(mag, res, name) {
+    $('ammo').innerHTML = `${mag} <small>/ ${isFinite(res) ? res : '∞'}</small>`;
+    if (name) $('gunname').textContent = name;
+  },
+  round(n) { $('round').textContent = ROMAN[n] || n; },
+  ads(on) { $('crosshair').classList.toggle('ads', on); },
+  prompt(text) {
+    const p = $('prompt');
+    if (text) { p.textContent = text; p.style.display = 'block'; }
+    else p.style.display = 'none';
+  },
+  hitmarker(kill) {
+    const h = $('hitmarker');
+    h.classList.toggle('kill', !!kill);
+    h.style.opacity = 1;
+    clearTimeout(h._t);
+    h._t = setTimeout(() => h.style.opacity = 0, 120);
+  },
+  powerup(secs) {
+    const p = $('powerup');
+    if (secs > 0) { p.style.display = 'flex'; $('putime').textContent = secs; }
+    else p.style.display = 'none';
+  },
+  announce(text, ms = 1600) {
+    const a = $('announce');
+    a.textContent = text;
+    a.style.opacity = 1;
+    clearTimeout(a._t);
+    a._t = setTimeout(() => a.style.opacity = 0, ms);
+  },
+  damage() {
+    const d = $('dmg');
+    d.style.opacity = 1;
+    clearTimeout(d._t);
+    d._t = setTimeout(() => d.style.opacity = 0, 300);
+  },
+  perk(icon, color) {
+    const d = document.createElement('div');
+    d.className = 'perk';
+    d.textContent = icon;
+    d.style.borderColor = color;
+    d.style.color = color;
+    $('perks').appendChild(d);
+  },
+  gameOver(round) {
+    const s = $('start');
+    s.querySelector('h1').textContent = 'FIM DE JOGO';
+    s.querySelector('p').innerHTML = `Você sobreviveu até o round <b style="color:#ffd24d">${round}</b>`;
+    s.querySelector('.go').textContent = 'CLIQUE PARA REINICIAR';
+    s.style.display = 'flex';
+  },
+};

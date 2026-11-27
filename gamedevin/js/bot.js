@@ -157,7 +157,7 @@ export class Bot {
     const d = _v.length();
     if (d > 0.08) {
       _v.normalize();
-      if (this._detourT > 0) {
+      if (this._detourT > 0 && d > 1.2) {
         this._detourT -= dt;
         bp.x += -_v.z * this._detourSign * speed * dt;
         bp.z += _v.x * this._detourSign * speed * dt;
@@ -169,14 +169,18 @@ export class Bot {
       this.moveSpd = 0;
     }
     this.map.resolveCollisions(bp, 0.38);
-    this._progT = (this._progT || 0) + dt;
-    if (this._progT > 0.6) {
-      const prog = Math.hypot(bp.x - (this._refX ?? bp.x), bp.z - (this._refZ ?? bp.z));
-      this._refX = bp.x; this._refZ = bp.z; this._progT = 0;
-      if (!(this._detourT > 0) && prog < speed * 0.18) {
-        this._detourT = 1.2;
-        const toTX = targetPos.x - bp.x, toTZ = targetPos.z - bp.z;
-        this._detourSign = (-_v.z * toTX + _v.x * toTZ) >= 0 ? 1 : -1;
+    if (d <= 1.2) {
+      this._progT = 0; this._refX = bp.x; this._refZ = bp.z;
+    } else {
+      this._progT = (this._progT || 0) + dt;
+      if (this._progT > 0.6) {
+        const prog = Math.hypot(bp.x - (this._refX ?? bp.x), bp.z - (this._refZ ?? bp.z));
+        this._refX = bp.x; this._refZ = bp.z; this._progT = 0;
+        if (!(this._detourT > 0) && prog < speed * 0.18) {
+          this._detourT = 1.2;
+          const toTX = targetPos.x - bp.x, toTZ = targetPos.z - bp.z;
+          this._detourSign = (-_v.z * toTX + _v.x * toTZ) >= 0 ? 1 : -1;
+        }
       }
     }
     return d;

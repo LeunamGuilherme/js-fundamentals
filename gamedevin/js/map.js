@@ -728,9 +728,11 @@ export class ZombiesMapManager {
 
     const moveDir = new THREE.Vector3().subVectors(targetPos, zp);
     moveDir.y = 0;
-    if (moveDir.lengthSq() > 0.001) {
+    const distT = moveDir.length();
+    const inMelee = distT <= 1.7;
+    if (distT > 0.03) {
       moveDir.normalize();
-      if (zombie._detourT > 0) {
+      if (zombie._detourT > 0 && !inMelee) {
         zombie._detourT -= dt;
         zp.x += -moveDir.z * zombie._detourSign * speed * dt;
         zp.z += moveDir.x * zombie._detourSign * speed * dt;
@@ -747,14 +749,18 @@ export class ZombiesMapManager {
     // 4. Anti-travamento: janela de progresso — se em 0.6s o deslocamento líquido
     // for <18% do esperado, entra em desvio tangencial pelo lado que mais
     // aproxima do alvo (contorna a quina do obstáculo)
-    zombie._progT = (zombie._progT || 0) + dt;
-    if (zombie._progT > 0.6) {
-      const prog = Math.hypot(zp.x - (zombie._refX ?? zp.x), zp.z - (zombie._refZ ?? zp.z));
-      zombie._refX = zp.x; zombie._refZ = zp.z; zombie._progT = 0;
-      if (!(zombie._detourT > 0) && prog < speed * 0.18) {
-        zombie._detourT = 1.6;
-        const toPX = playerPos.x - zp.x, toPZ = playerPos.z - zp.z;
-        zombie._detourSign = (-moveDir.z * toPX + moveDir.x * toPZ) >= 0 ? 1 : -1;
+    if (inMelee) {
+      zombie._progT = 0; zombie._refX = zp.x; zombie._refZ = zp.z;
+    } else {
+      zombie._progT = (zombie._progT || 0) + dt;
+      if (zombie._progT > 0.6) {
+        const prog = Math.hypot(zp.x - (zombie._refX ?? zp.x), zp.z - (zombie._refZ ?? zp.z));
+        zombie._refX = zp.x; zombie._refZ = zp.z; zombie._progT = 0;
+        if (!(zombie._detourT > 0) && prog < speed * 0.18) {
+          zombie._detourT = 1.6;
+          const toPX = playerPos.x - zp.x, toPZ = playerPos.z - zp.z;
+          zombie._detourSign = (-moveDir.z * toPX + moveDir.x * toPZ) >= 0 ? 1 : -1;
+        }
       }
     }
   }

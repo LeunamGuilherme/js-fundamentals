@@ -7,6 +7,11 @@ const IGNORE_FILES = new Set(['three.module.js', 'package-lock.json']);
 
 let output = `SNAPSHOT DO PROJETO — ${new Date().toLocaleString('pt-BR')}\n`;
 
+// contexto resumido pro Gemini se situar antes do código — edite CONTEXTO.md p/ atualizar
+if (fs.existsSync('CONTEXTO.md')) {
+  output += '\n' + fs.readFileSync('CONTEXTO.md', 'utf8');
+}
+
 function walk(dir) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const fullPath = path.join(dir, entry.name);

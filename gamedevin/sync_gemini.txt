@@ -1,4 +1,62 @@
-SNAPSHOT DO PROJETO — 27/11/2026, 13:04:13
+SNAPSHOT DO PROJETO — 27/11/2026, 13:06:48
+
+# CONTEXTO ATUAL DO PROJETO (para o Gemini se situar)
+
+## O que é
+FPS de zumbis estilo CoD Zombies (Cold War) em **Three.js vanilla com ES modules**, sem build/bundler.
+Serve em `http://localhost:8321` (index.html + importmap → `./js/vendor/three.module.js`).
+
+## Estado atual do mapa
+**Arena industrial de um andar** (o mapa "cidade" — Rua Principal + Casa Spawn de 2 andares — foi
+DESCARTADO por queda de FPS e problemas de colisão/pathing; revertido ao commit 7c53583).
+- Zonas desbloqueáveis por portas compradas com pontos (`unlockedZones`)
+- Janelas barricadas nas paredes onde os zumbis entram (arrombar tábuas → entrar → caçar)
+- Pathing de zumbi por waypoints de zona (`moveZombie`/`_getNextZoneWaypoint`/`_isDoorOpen`)
+- `resolveCollisions` = AABB com slide; `getInteractablePrompt` gera os prompts [F]
+
+## Armas (viewmodels)
+Sistema `js/viewmodel.js`: `POSES` (hip/ads por arma), `MODELS`, física (recoil/bob), reload genérico,
+inspect genérico. Modelos autocontidos usam o padrão **ownAnims + followHandL**:
+`group.triggerEquip/triggerReload/triggerFire/updateAnimation/getLeftHandOffset` — ver `buildAk47`/`buildOlympia` como molde.
+
+| id interno | nome | vm | estado |
+|---|---|---|---|
+| pistol | Glock 19X | `pistol` (procedural em viewmodel.js) | secundária inicial |
+| mp5 | MP5 SD | `mp5` (procedural) | wall buy / caixa |
+| shotgun | OLYMPIA | `olympia` → **js/olympia.js** (NOVO: over-under, báscula bascula, 2 balotes, forend puxa no tiro, sons WebAudio próprios) | wall buy |
+| xm4 / ffar | XM4 / FFAR 1 | procedural em viewmodel.js | wall buy / caixa |
+| ak47 | AK-47 | `ak47` → js/ak47.js (autocontido) | **arma inicial** |
+
+Regra do projeto: arma nova implementada vira a arma inicial (facilita testar).
+
+## Sistemas de gameplay (main.js)
+- Economia de pontos (500 inicial), portas por pontos, mystery box (950), wall buys, perks,
+  Pack-a-Punch (tiers em js/pap.js), powerups (munição máx / insta-kill), regen de vida
+- Movimento: sprint 9.5 / walk 5.6 / crouch 3.4, câmera FOV ads, **anti-bunny-hop**: aterrissar com
+  vel.y < -3 aplica 0.4s a 55% de velocidade e bloqueia re-pulo (`landSlowT`)
+- Zumbis: rounds crescentes, speed por round, ataque 3D (dy < 1.6), `groundY` p/ andares futuros
+
+## Ferramentas de teste (raiz do projeto)
+- `node _err.cjs` — console de erros via Chrome headless (CDP)
+- `node _shot.cjs <url> <out.png> <waitMs> [tecla]` — screenshot (`?vm` pula a tela inicial)
+- `node _eval.cjs <url> <expr> <waitMs> [out.png]` — eval JS + screenshot
+- `node _play.cjs` — playtest scriptado (atira/recarrega/troca arma/espera zumbis 25s)
+- `node _sync.cjs` — regenera ESTE arquivo
+- Debug global: `window.__dbg()` (pos/cam/hp), `window.__hurt(n)`, `window.__info()` (renderer.info)
+- Flags URL: `?vm` (pula menu), `?ak` (spawna com AK), `?papnear`, `?papup=N`
+
+## Convenções e armadilhas
+- Git root é a pasta PAI (`C:\Users\Usuário`) — `git add` com caminhos `gamedevin/...`, nunca `-A`
+- `AudioContext` compartilhado por módulo (um por som crashava a aba)
+- Sem comentários novos salvo pedido; código compacto, estilo existente
+- Chrome guarda módulos em cache — se mudança "não aparece", Ctrl+Shift+R
+
+## Decisões recentes (ordem cronológica)
+1. Revert mapa cidade → arena industrial (Rua Principal + Casa Spawn descartadas)
+2. M1887 pump-action REMOVIDA (arquivo apagado, modelo rejeitado pelo dono)
+3. Anti-bunny-hop implementado
+4. OLYMPIA v2 (js/olympia.js) substitui o modelo antigo em caixas
+5. Limpeza: pistola.json (3.1MB órfão), PNGs de teste, scripts one-off removidos
 
 ==================================================
 ARQUIVO: index.html

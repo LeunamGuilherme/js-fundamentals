@@ -1,4 +1,4 @@
-SNAPSHOT DO PROJETO — 27/11/2026, 15:14:38
+SNAPSHOT DO PROJETO — 27/11/2026, 15:22:34
 
 # CONTEXTO ATUAL DO PROJETO (para o Gemini se situar)
 
@@ -119,6 +119,7 @@ ARQUIVO: index.html
   #botbar { width: 110px; height: 4px; background: #333; border-radius: 2px; overflow: hidden; }
   #botbar > div { height: 100%; background: linear-gradient(90deg,#3ddc5f,#7dffb0); transition: width .15s; }
   #bothp { font-size: 12px; color: #a9ffb9; font-weight: 600; }
+  #botpts { font-size: 12px; color: #ffd24d; font-weight: 700; margin-left: 4px; }
   #bottomright { position: absolute; right: 30px; bottom: 22px; text-align: right; color: #fff; text-shadow: 0 1px 3px #000; }
   #gunname { font-size: 13px; letter-spacing: 3px; color: #aab; text-transform: uppercase; }
   #ammo { font-size: 42px; font-weight: 800; }
@@ -192,7 +193,7 @@ ARQUIVO: index.html
     <div id="points">500</div>
     <div id="hpbar"><div style="width:100%"></div></div>
     <div id="hp">100</div>
-    <div id="botwrap"><span id="botlbl">ALIADO</span><div id="botbar"><div style="width:100%"></div></div><span id="bothp">120</span></div>
+    <div id="botwrap"><span id="botlbl">ALIADO</span><div id="botbar"><div style="width:100%"></div></div><span id="bothp">120</span><span id="botpts">500</span></div>
   </div>
   <div id="perks"></div>
   <div id="bottomright">
@@ -1285,6 +1286,7 @@ export class Bot {
     this.baseDamage = 26;
     this.papLevel = 0;
     this.interactT = 0;
+    this.points = 500;
     this.setWeapon('pistol');
   }
 
@@ -1463,8 +1465,9 @@ export class Bot {
     this.op.getMuzzleWorld(_muzzle);
     _aim.set(zp.x, zp.y + 1.05, zp.z);
     this._tracer(_muzzle, _aim);
-    const res = t.hit(this.damage, Math.random() < 0.18);
-    if (res === 'kill' && ctx.onBotKill) ctx.onBotKill(t);
+    const res = t.hit(ctx.insta ? 9999 : this.damage, Math.random() < 0.18);
+    this.points += 10;
+    if (res === 'kill') this.points += 50;
   }
 
   update(dt, ctx) {
@@ -1955,13 +1958,14 @@ export const hud = {
     if (text) { p.textContent = text; p.style.display = 'block'; }
     else p.style.display = 'none';
   },
-  botHp(hp, max, visible = true) {
+  botHp(hp, max, visible = true, pts = null) {
     const w = $('botwrap');
     if (!w) return;
     if (!visible) { w.style.display = 'none'; return; }
     w.style.display = 'flex';
     $('botbar').firstElementChild.style.width = `${Math.max(0, (hp / max) * 100)}%`;
     $('bothp').textContent = Math.ceil(hp);
+    if (pts != null) $('botpts').textContent = pts;
   },
   allyDown(secs) {
     const d = $('allydown');
@@ -7096,6 +7100,7 @@ window.__bot = bot;
 window.__shoot = shoot;
 window.__player = player;
 window.__z = zombies;
+window.__pu = spawnPowerup;
 window.__rayTest = () => {
   camera.getWorldDirection(_dir);
   raycaster.set(camera.getWorldPosition(new THREE.Vector3()), _dir);
@@ -7509,14 +7514,14 @@ function loop() {
         playerPos: player.pos, playerYaw: player.yaw,
         playerDowned: player.status === 'DOWNED',
         zombies, gasClouds: toxicGas.clouds,
+        insta: instaT > 0,
         onRevivePlayer: revivePlayer,
-        onBotKill: () => { player.points += 50; hud.points(player.points); },
         shop: {
-          points: () => player.points,
-          spend: c => { player.points -= c; hud.points(player.points); },
+          points: () => bot.points,
+          spend: c => { bot.points -= c; },
           announce: t => hud.announce(t, 1400),
           doors: map.doors,
-          tryDoor: d => map.tryOpenDoor(d, player.points, c => { player.points -= c; hud.points(player.points); }),
+          tryDoor: d => map.tryOpenDoor(d, bot.points, c => { bot.points -= c; }),
           perks: perkMachines,
           playerHasPerk: id => player.perks.has(id),
           givePerk: pm => { player.perks.add(pm.id); applyPerk(pm.id, player, weapons); hud.perk(pm.icon, pm.color); },
@@ -7536,8 +7541,8 @@ function loop() {
     }
     const allySec = bot && bot.status === 'DOWNED' ? Math.max(0, Math.ceil(bot.bleedT)) : -1;
     if (allySec !== lastAllySec) { lastAllySec = allySec; hud.allyDown(allySec >= 0 ? allySec : null); }
-    const bhp = bot && bot.status !== 'DEAD' ? Math.ceil(bot.hp) : -1;
-    if (bhp !== lastBotHp) { lastBotHp = bhp; hud.botHp(bot ? bot.hp : 0, bot ? bot.maxHp : 120, bhp >= 0); }
+    const bhp = bot && bot.status !== 'DEAD' ? Math.ceil(bot.hp) * 100000 + bot.points : -1;
+    if (bhp !== lastBotHp) { lastBotHp = bhp; hud.botHp(bot ? bot.hp : 0, bot ? bot.maxHp : 120, bhp >= 0, bot ? bot.points : 0); }
 
     // sangramento do DOWNED + fim de jogo (squad wipe ou bleedout)
     if (player.status === 'DOWNED') {
@@ -7577,7 +7582,8 @@ function loop() {
       p.userData.t += dt;
       p.rotation.y += dt * 2.2;
       p.position.y = 0.95 + Math.sin(p.userData.t * 3) * 0.12;
-      if (p.position.distanceTo(player.pos) < 1.5) {
+      if (p.position.distanceTo(player.pos) < 1.5 ||
+          (bot && bot.status === 'ALIVE' && p.position.distanceTo(bot.root.position) < 1.5)) {
         collectPowerup(p.userData.kind);
         scene.remove(p); powerups.splice(i, 1); continue;
       }

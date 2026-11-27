@@ -76,6 +76,7 @@ export class Bot {
     this.baseDamage = 26;
     this.papLevel = 0;
     this.interactT = 0;
+    this.points = 500;
     this.setWeapon('pistol');
   }
 
@@ -254,8 +255,9 @@ export class Bot {
     this.op.getMuzzleWorld(_muzzle);
     _aim.set(zp.x, zp.y + 1.05, zp.z);
     this._tracer(_muzzle, _aim);
-    const res = t.hit(this.damage, Math.random() < 0.18);
-    if (res === 'kill' && ctx.onBotKill) ctx.onBotKill(t);
+    const res = t.hit(ctx.insta ? 9999 : this.damage, Math.random() < 0.18);
+    this.points += 10;
+    if (res === 'kill') this.points += 50;
   }
 
   update(dt, ctx) {

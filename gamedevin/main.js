@@ -340,6 +340,7 @@ window.__bot = bot;
 window.__shoot = shoot;
 window.__player = player;
 window.__z = zombies;
+window.__pu = spawnPowerup;
 window.__rayTest = () => {
   camera.getWorldDirection(_dir);
   raycaster.set(camera.getWorldPosition(new THREE.Vector3()), _dir);
@@ -753,14 +754,14 @@ function loop() {
         playerPos: player.pos, playerYaw: player.yaw,
         playerDowned: player.status === 'DOWNED',
         zombies, gasClouds: toxicGas.clouds,
+        insta: instaT > 0,
         onRevivePlayer: revivePlayer,
-        onBotKill: () => { player.points += 50; hud.points(player.points); },
         shop: {
-          points: () => player.points,
-          spend: c => { player.points -= c; hud.points(player.points); },
+          points: () => bot.points,
+          spend: c => { bot.points -= c; },
           announce: t => hud.announce(t, 1400),
           doors: map.doors,
-          tryDoor: d => map.tryOpenDoor(d, player.points, c => { player.points -= c; hud.points(player.points); }),
+          tryDoor: d => map.tryOpenDoor(d, bot.points, c => { bot.points -= c; }),
           perks: perkMachines,
           playerHasPerk: id => player.perks.has(id),
           givePerk: pm => { player.perks.add(pm.id); applyPerk(pm.id, player, weapons); hud.perk(pm.icon, pm.color); },
@@ -780,8 +781,8 @@ function loop() {
     }
     const allySec = bot && bot.status === 'DOWNED' ? Math.max(0, Math.ceil(bot.bleedT)) : -1;
     if (allySec !== lastAllySec) { lastAllySec = allySec; hud.allyDown(allySec >= 0 ? allySec : null); }
-    const bhp = bot && bot.status !== 'DEAD' ? Math.ceil(bot.hp) : -1;
-    if (bhp !== lastBotHp) { lastBotHp = bhp; hud.botHp(bot ? bot.hp : 0, bot ? bot.maxHp : 120, bhp >= 0); }
+    const bhp = bot && bot.status !== 'DEAD' ? Math.ceil(bot.hp) * 100000 + bot.points : -1;
+    if (bhp !== lastBotHp) { lastBotHp = bhp; hud.botHp(bot ? bot.hp : 0, bot ? bot.maxHp : 120, bhp >= 0, bot ? bot.points : 0); }
 
     // sangramento do DOWNED + fim de jogo (squad wipe ou bleedout)
     if (player.status === 'DOWNED') {
@@ -821,7 +822,8 @@ function loop() {
       p.userData.t += dt;
       p.rotation.y += dt * 2.2;
       p.position.y = 0.95 + Math.sin(p.userData.t * 3) * 0.12;
-      if (p.position.distanceTo(player.pos) < 1.5) {
+      if (p.position.distanceTo(player.pos) < 1.5 ||
+          (bot && bot.status === 'ALIVE' && p.position.distanceTo(bot.root.position) < 1.5)) {
         collectPowerup(p.userData.kind);
         scene.remove(p); powerups.splice(i, 1); continue;
       }

@@ -21,13 +21,14 @@ export const hud = {
     if (text) { p.textContent = text; p.style.display = 'block'; }
     else p.style.display = 'none';
   },
-  botHp(hp, max, visible = true) {
+  botHp(hp, max, visible = true, pts = null) {
     const w = $('botwrap');
     if (!w) return;
     if (!visible) { w.style.display = 'none'; return; }
     w.style.display = 'flex';
     $('botbar').firstElementChild.style.width = `${Math.max(0, (hp / max) * 100)}%`;
     $('bothp').textContent = Math.ceil(hp);
+    if (pts != null) $('botpts').textContent = pts;
   },
   allyDown(secs) {
     const d = $('allydown');

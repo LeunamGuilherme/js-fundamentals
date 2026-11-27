@@ -337,6 +337,19 @@ window.__hurt = (n = 20) => hurtPlayer(n);
 window.__killDogs = () => zombies.filter(z => z.isDog && !z.dead).forEach(z => z.hit(9999, false));
 window.__scene = scene;
 window.__bot = bot;
+window.__shoot = shoot;
+window.__player = player;
+window.__z = zombies;
+window.__rayTest = () => {
+  camera.getWorldDirection(_dir);
+  raycaster.set(camera.getWorldPosition(new THREE.Vector3()), _dir);
+  raycaster.far = 120;
+  const targets = zombies.filter(z => !z.dead).map(z => z.root);
+  targets.push(map.mapGroup);
+  return raycaster.intersectObjects(targets, true).slice(0, 6).map(h => ({
+    d: +h.distance.toFixed(2), n: h.object.name || h.object.type, z: !!h.object.userData.zombie, vis: h.object.visible,
+  }));
+};
 let pendingPap = parseInt((location.search.match(/papup=(\d)/) || [])[1] || '0', 10);
 startEl.addEventListener('click', () => {
   if (player.hp <= 0) { toxicGas.clear(); location.reload(); return; }
@@ -501,9 +514,12 @@ function shoot() {
     _dir.normalize();
     raycaster.set(camera.getWorldPosition(new THREE.Vector3()), _dir);
     raycaster.far = 120;
-    const hits = raycaster.intersectObjects(zombies.filter(z => !z.dead).map(z => z.root), true);
-    if (hits.length) {
-      const h = hits[0];
+    const targets = zombies.filter(z => !z.dead).map(z => z.root);
+    targets.push(map.mapGroup);
+    const hits = raycaster.intersectObjects(targets, true);
+    let h = null;
+    for (const hit of hits) { if (hit.object.visible) { h = hit; break; } }
+    if (h) {
       const z = h.object.userData.zombie;
       if (z) {
         const isHead = h.point.y > z.root.position.y + 1.5;

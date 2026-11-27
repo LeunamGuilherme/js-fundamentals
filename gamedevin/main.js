@@ -305,6 +305,10 @@ function tryBuy(ammoOnly) {
   for (const item of map.lootItems) {
     if (item.collected) continue;
     if (camera.position.distanceTo(item.position) < 2.4) {
+      if (item.type === 'ammo' && !owned.has('pistol')) {
+        hud.announce('REQUER GLOCK 19X (9MM)', 900);
+        return;
+      }
       item.collected = true;
       if (item.mesh) item.mesh.visible = false;
 

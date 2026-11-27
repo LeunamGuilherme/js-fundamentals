@@ -114,6 +114,67 @@ function createTileFloorTexture() {
   return new THREE.CanvasTexture(canvas);
 }
 
+
+function createPlasterWallTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#c4beb2';
+  ctx.fillRect(0, 0, 256, 256);
+
+  for (let i = 0; i < 1800; i++) {
+    const x = (i * 67) % 256;
+    const y = (i * 43) % 256;
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(90, 84, 74, 0.08)' : 'rgba(255, 252, 245, 0.10)';
+    ctx.fillRect(x, y, 3, 2);
+  }
+  // Faixa sutil de desgaste próximo ao rodapé
+  const grad = ctx.createLinearGradient(0, 200, 0, 256);
+  grad.addColorStop(0, 'rgba(70, 65, 58, 0)');
+  grad.addColorStop(1, 'rgba(70, 65, 58, 0.18)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 200, 256, 56);
+  return new THREE.CanvasTexture(canvas);
+}
+
+function createBathWallTileTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#9bb0b8';
+  ctx.fillRect(0, 0, 256, 256);
+
+  ctx.strokeStyle = '#6f838b';
+  ctx.lineWidth = 2;
+  for (let y = 0; y < 256; y += 32) {
+    const offset = (y / 32) % 2 === 0 ? 0 : 32;
+    for (let x = -32; x < 256; x += 64) {
+      ctx.fillStyle = ((x + y) / 32) % 2 === 0 ? '#a3b8c0' : '#95abb3';
+      ctx.fillRect(x + offset + 1, y + 1, 62, 30);
+      ctx.strokeRect(x + offset, y, 64, 32);
+    }
+  }
+  return new THREE.CanvasTexture(canvas);
+}
+
+function createFabricTexture(baseHex, stripeHex) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, 128, 128);
+
+  ctx.fillStyle = stripeHex;
+  for (let i = 0; i < 128; i += 16) {
+    ctx.fillRect(0, i, 128, 3);
+    ctx.fillRect(i, 0, 3, 128);
+  }
+  return new THREE.CanvasTexture(canvas);
+}
+
 function createLotSignTexture(title, subtitle) {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
@@ -248,20 +309,14 @@ export class ZombiesMapManager {
    * Calcula a altura exata do piso (térreo = 0.0, escada = 0..3.40, 2º andar = 3.40)
    */
   getFloorHeight(pos) {
-    // Área da Casa Spawn (X: -21.0 a -7.0, Z: 12.0 a 31.0)
     if (pos.x >= -21.1 && pos.x <= -6.9 && pos.z >= 11.9 && pos.z <= 31.1) {
-      // Rampa da escada (Z: 27.4 a 30.8, X: -17.8 a -11.0)
-      if (pos.z >= 27.35 && pos.z <= 30.85 && pos.x >= -18.0 && pos.x <= -10.8) {
-        const t = THREE.MathUtils.clamp((-11.0 - pos.x) / 6.8, 0, 1);
-        const rampY = t * 3.40;
-        // Sobe pela rampa; se estiver abaixo dela, está sob a escada (térreo)
-        return pos.y >= rampY - 0.45 ? rampY : 0.0;
+      if (pos.z >= 27.35 && pos.z <= 30.85 && pos.x >= -18.2 && pos.x <= -10.8) {
+        const t = THREE.MathUtils.clamp((-11.0 - pos.x) / 6.4, 0, 1);
+        return t * 3.40;
       }
-      // Patamar superior da escada (X: -21.0 a -17.8, Z: 27.35 a 30.85)
       if (pos.z >= 27.35 && pos.z <= 30.85 && pos.x < -17.8) {
         return 3.40;
       }
-      // Se o personagem está acima da laje do 2º andar
       if (pos.y >= 2.75) {
         return 3.40;
       }
@@ -373,10 +428,29 @@ export class ZombiesMapManager {
    */
   _buildSpawnHouse() {
     const extWallMat = new THREE.MeshStandardMaterial({ color: 0x5c6470, roughness: 0.82 });
-    const intWallMat = new THREE.MeshStandardMaterial({ color: 0xc2bcb0, roughness: 0.85 });
-    const bathWallMat = new THREE.MeshStandardMaterial({ color: 0x8ea4ad, roughness: 0.75 });
-    const trimMat = new THREE.MeshStandardMaterial({ color: 0x3b2818, roughness: 0.7 });
+
+    const plasterTex = createPlasterWallTexture();
+    plasterTex.wrapS = THREE.RepeatWrapping;
+    plasterTex.wrapT = THREE.RepeatWrapping;
+    plasterTex.repeat.set(3, 2);
+    const intWallMat = new THREE.MeshStandardMaterial({ map: plasterTex, roughness: 0.86 });
+
+    const bathTileTex = createBathWallTileTexture();
+    bathTileTex.wrapS = THREE.RepeatWrapping;
+    bathTileTex.wrapT = THREE.RepeatWrapping;
+    bathTileTex.repeat.set(4, 3);
+    const bathWallMat = new THREE.MeshStandardMaterial({ map: bathTileTex, roughness: 0.58 });
+
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x3b2818, roughness: 0.68 });
+    const ceilingMat = new THREE.MeshStandardMaterial({ color: 0xd6d0c4, roughness: 0.9 });
     const roofMat = new THREE.MeshStandardMaterial({ color: 0x3a261d, roughness: 0.85 });
+    const glassMat = new THREE.MeshStandardMaterial({
+      color: 0x8fb2c9,
+      roughness: 0.15,
+      metalness: 0.1,
+      transparent: true,
+      opacity: 0.34,
+    });
 
     const woodTex = createWoodFloorTexture();
     woodTex.wrapS = THREE.RepeatWrapping;
@@ -390,58 +464,72 @@ export class ZombiesMapManager {
     tileTex.repeat.set(6, 6);
     const tileFloorMat = new THREE.MeshStandardMaterial({ map: tileTex, roughness: 0.55 });
 
-    // --- 1. PISOS DO TÉRREO ---
-    // Sala de Estar (X: -14.5 a -7.0, Z: 12.0 a 31.0)
+    // Pisos Térreo
     const livingFloor = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 19.0), woodFloorMat);
     livingFloor.rotation.x = -Math.PI / 2;
     livingFloor.position.set(-10.75, 0.02, 21.5);
     this.group.add(livingFloor);
 
-    // Cozinha (X: -21.0 a -14.5, Z: 12.0 a 31.0)
     const kitchenFloor = new THREE.Mesh(new THREE.PlaneGeometry(6.5, 19.0), tileFloorMat);
     kitchenFloor.rotation.x = -Math.PI / 2;
     kitchenFloor.position.set(-17.75, 0.02, 21.5);
     this.group.add(kitchenFloor);
 
-    // --- 2. LAJE DO 2º ANDAR (Y = 3.18 a 3.40, deixando vão livre da escada em X:-17.8..-10.5, Z:27.4..31.0) ---
-    this._addBox(14.0, 0.22, 15.4, -14.0, 3.29, 19.7, woodFloorMat, true); // Parte principal Norte
-    this._addBox(3.5, 0.22, 3.6, -8.75, 3.29, 29.2, woodFloorMat, true);   // Canto Sudeste
-    this._addBox(3.2, 0.22, 3.6, -19.4, 3.29, 29.2, woodFloorMat, true);   // Patamar topo escada
-
-    // Guarda-corpo superior ao lado do vão da escada (impede queda acidental)
+    // Piso 2º Andar + Guarda-corpo da escada
+    this._addBox(14.0, 0.22, 15.4, -14.0, 3.29, 19.7, woodFloorMat, true);
+    this._addBox(3.5, 0.22, 3.6, -8.75, 3.29, 29.2, woodFloorMat, true);
+    this._addBox(3.2, 0.22, 3.6, -19.4, 3.29, 29.2, woodFloorMat, true);
     this._addBox(7.3, 1.05, 0.14, -14.15, 3.92, 27.45, trimMat, true);
+    // Corrimão superior destacado
+    this._addBox(7.4, 0.08, 0.22, -14.15, 4.46, 27.45, trimMat, false);
 
-    // --- 3. PAREDES EXTERNAS (Térreo + 2º Andar: Y = 0 até 6.60) ---
-    // Parede Norte (Z = 12.0)
+    // Forro/Teto do 2º Andar (Y = 6.62) + Vigas de Madeira
+    this._addBox(14.1, 0.16, 19.1, -14.0, 6.64, 21.5, ceilingMat, false);
+    [14.5, 18.0, 21.5, 25.0, 28.5].forEach((bz) => {
+      this._addBox(13.8, 0.18, 0.22, -14.0, 6.48, bz, trimMat, false);
+    });
+
+    // Paredes Externas Norte, Sul e Oeste
     this._addBox(14.3, 6.6, 0.30, -14.0, 3.3, 12.0, extWallMat, true);
-    // Parede Sul (Z = 31.0)
     this._addBox(14.3, 6.6, 0.30, -14.0, 3.3, 31.0, extWallMat, true);
-    // Parede Oeste / Fundos (X = -21.0) — com janela da cozinha em Z = 18.0
     this._addBox(0.30, 6.6, 4.8, -21.0, 3.3, 14.4, extWallMat, true);
     this._addBox(0.30, 6.6, 11.8, -21.0, 3.3, 25.1, extWallMat, true);
-    this._addBox(0.30, 1.0, 2.4, -21.0, 0.5, 18.0, extWallMat, false);   // peitoril (colide via 'win')
-    this._addBox(0.30, 4.2, 2.4, -21.0, 4.5, 18.0, extWallMat, false);  // verga (acima da abertura)
-    // Collider da janela da cozinha (bloqueia jogador, zumbis atravessam)
-    this._addCollider(-21.25, 0, 16.8, -20.75, 2.8, 19.2, 'win');
+    this._addBox(0.30, 1.0, 2.4, -21.0, 0.5, 18.0, extWallMat, true);
+    // Parede Oeste 2º andar com janela basculante do banheiro em Z = 18.0 (Y: 5.0..6.0)
+    this._addBox(0.30, 1.6, 2.4, -21.0, 4.2, 18.0, extWallMat, true);
+    this._addBox(0.30, 0.6, 2.4, -21.0, 6.3, 18.0, extWallMat, true);
+    this._addBox(0.06, 1.0, 2.4, -21.0, 5.5, 18.0, glassMat, false);
+    this._addBox(0.36, 0.08, 2.5, -20.95, 5.0, 18.0, trimMat, false);
 
-    // Parede Leste / Fachada da Rua (X = -7.0)
-    // Térreo: Janela 1 (Z=14.5), Janela 2 (Z=18.0), Porta Principal (Z=21.2, larg 1.8m)
-    this._addBox(0.30, 3.4, 1.3, -7.0, 1.7, 12.65, extWallMat, true); // Z: 12..13.3
-    this._addBox(0.30, 0.95, 2.4, -7.0, 0.475, 14.5, extWallMat, false); // Peitoril Janela 1
-    this._addBox(0.30, 1.0, 2.4, -7.0, 2.9, 14.5, extWallMat, false);    // Verga Janela 1
-    this._addCollider(-7.25, 0, 13.4, -6.75, 2.8, 15.6, 'win');
-    this._addBox(0.30, 3.4, 1.1, -7.0, 1.7, 16.25, extWallMat, true);   // Pilar entre janelas
-    this._addBox(0.30, 0.95, 2.4, -7.0, 0.475, 18.0, extWallMat, false); // Peitoril Janela 2
-    this._addBox(0.30, 1.0, 2.4, -7.0, 2.9, 18.0, extWallMat, false);    // Verga Janela 2
-    this._addCollider(-7.25, 0, 16.9, -6.75, 2.8, 19.1, 'win');
-    this._addBox(0.30, 3.4, 1.1, -7.0, 1.7, 19.75, extWallMat, true);   // Batente Norte da Porta
-    this._addBox(0.30, 0.95, 1.8, -7.0, 2.925, 21.2, extWallMat, true); // Bandeira acima da Porta
-    this._addBox(0.30, 3.4, 8.9, -7.0, 1.7, 26.55, extWallMat, true);   // Z: 22.1..31.0
+    // Parede Leste Térreo (janelas barricadas e porta principal)
+    this._addBox(0.30, 3.4, 1.3, -7.0, 1.7, 12.65, extWallMat, true);
+    this._addBox(0.30, 0.95, 2.4, -7.0, 0.475, 14.5, extWallMat, true);
+    this._addBox(0.30, 1.0, 2.4, -7.0, 2.9, 14.5, extWallMat, true);
+    this._addBox(0.30, 3.4, 1.1, -7.0, 1.7, 16.25, extWallMat, true);
+    this._addBox(0.30, 0.95, 2.4, -7.0, 0.475, 18.0, extWallMat, true);
+    this._addBox(0.30, 1.0, 2.4, -7.0, 2.9, 18.0, extWallMat, true);
+    this._addBox(0.30, 3.4, 1.1, -7.0, 1.7, 19.75, extWallMat, true);
+    this._addBox(0.30, 0.95, 1.8, -7.0, 2.925, 21.2, extWallMat, true);
+    this._addBox(0.30, 3.4, 8.9, -7.0, 1.7, 26.55, extWallMat, true);
 
-    // 2º Andar Fachada Leste (Y: 3.4 a 6.6)
-    this._addBox(0.30, 3.2, 19.0, -7.0, 5.0, 21.5, extWallMat, true);
+    // Parede Leste 2º Andar com 2 janelas voltadas para a rua (Z=15.5 Quarto 2 e Z=22.4 Quarto 1)
+    this._addBox(0.30, 3.2, 2.6, -7.0, 5.0, 13.3, extWallMat, true);
+    this._addBox(0.30, 1.0, 1.8, -7.0, 3.9, 15.5, extWallMat, true);
+    this._addBox(0.30, 0.8, 1.8, -7.0, 6.2, 15.5, extWallMat, true);
+    this._addBox(0.30, 3.2, 5.1, -7.0, 5.0, 18.95, extWallMat, true);
+    this._addBox(0.30, 1.0, 1.8, -7.0, 3.9, 22.4, extWallMat, true);
+    this._addBox(0.30, 0.8, 1.8, -7.0, 6.2, 22.4, extWallMat, true);
+    this._addBox(0.30, 3.2, 7.7, -7.0, 5.0, 27.15, extWallMat, true);
 
-    // Telhado inclinado simples (duas águas)
+    // Esquadrias, peitoris e vidros das janelas do 2º andar
+    [15.5, 22.4].forEach((wz) => {
+      this._addBox(0.05, 1.4, 1.8, -7.0, 5.1, wz, glassMat, false);
+      this._addBox(0.38, 0.07, 1.92, -7.05, 4.4, wz, trimMat, false);
+      this._addBox(0.34, 0.07, 1.92, -7.02, 5.8, wz, trimMat, false);
+      this._addBox(0.10, 1.4, 0.06, -7.02, 5.1, wz, trimMat, false);
+    });
+
+    // Telhado
     const roofWest = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.25, 19.8), roofMat);
     roofWest.position.set(-17.6, 7.3, 21.5);
     roofWest.rotation.z = 0.24;
@@ -452,7 +540,7 @@ export class ZombiesMapManager {
     roofEast.rotation.z = -0.24;
     this.group.add(roofEast);
 
-    // --- 4. PORTA PRINCIPAL DA CASA (Trancada por fora / exige Pé de Cabra ou segurar F) ---
+    // Porta Principal Térreo
     const frontDoorMesh = this._addBox(0.14, 2.42, 1.76, -7.0, 1.23, 21.2, trimMat, true);
     const doorCollider = this.colliders[this.colliders.length - 1];
     this.doors.push({
@@ -467,55 +555,88 @@ export class ZombiesMapManager {
       unlocksZone: 'RUA_PRINCIPAL',
     });
 
-    // --- 5. ESCADA LARGA PARA O 2º ANDAR (16 degraus, 2.6m de largura) ---
+    // Escada Larga (2.9m)
     const stepMat = new THREE.MeshStandardMaterial({ color: 0x4d311c, roughness: 0.78 });
     for (let i = 0; i < 16; i++) {
       const sx = -11.2 - i * 0.425;
       const sy = (i + 1) * 0.2125;
       this._addBox(0.45, 0.22, 2.9, sx, sy - 0.11, 29.1, stepMat, false);
     }
-    // Parede lateral interna da escada (Térreo)
     this._addBox(6.8, 3.2, 0.22, -14.4, 1.6, 27.45, intWallMat, true);
 
-    // --- 6. DIVISÓRIAS DO 2º ANDAR (2 QUARTOS + 1 BANHEIRO) ---
-    // Parede Norte-Sul em X = -15.5 (separa os 2 quartos do corredor/banheiro, com 2 portas largas de 1.8m)
-    this._addBox(0.22, 3.2, 3.2, -15.5, 5.0, 13.6, intWallMat, true);  // Z: 12.0..15.2
-    // Porta Quarto 2: Z = 15.2..17.0 (1.8m livre)
+    // Divisórias 2º Andar (Portas com 1.7m a 1.8m livres para IA aliada)
+    this._addBox(0.22, 3.2, 3.2, -15.5, 5.0, 13.6, intWallMat, true);
     this._addBox(0.22, 0.8, 1.8, -15.5, 6.2, 16.1, intWallMat, false);
-    this._addBox(0.22, 3.2, 6.6, -15.5, 5.0, 20.3, intWallMat, true);  // Z: 17.0..23.6
-    // Porta Quarto 1 (Spawn): Z = 23.6..25.4 (1.8m livre)
+    this._addBox(0.22, 3.2, 6.6, -15.5, 5.0, 20.3, intWallMat, true);
     this._addBox(0.22, 0.8, 1.8, -15.5, 6.2, 24.5, intWallMat, false);
-    this._addBox(0.22, 3.2, 2.0, -15.5, 5.0, 26.4, intWallMat, true);  // Z: 25.4..27.4
+    this._addBox(0.22, 3.2, 2.0, -15.5, 5.0, 26.4, intWallMat, true);
 
-    // Parede Leste-Oeste entre Quarto 1 (Spawn) e Quarto 2 (Z = 20.5, X: -15.5..-7.0)
     this._addBox(8.5, 3.2, 0.22, -11.25, 5.0, 20.5, intWallMat, true);
 
-    // Parede Leste-Oeste do Banheiro (Z = 20.5, X: -21.0..-15.5, com porta larga de 1.7m)
-    this._addBox(2.2, 3.2, 0.22, -19.9, 5.0, 20.5, bathWallMat, true); // X: -21.0..-18.8
-    // Porta Banheiro: X = -18.8..-17.1 (1.7m livre)
+    // Paredes Azulejadas do Banheiro
+    this._addBox(2.2, 3.2, 0.22, -19.9, 5.0, 20.5, bathWallMat, true);
     this._addBox(1.7, 0.8, 0.22, -17.95, 6.2, 20.5, bathWallMat, false);
-    this._addBox(1.6, 3.2, 0.22, -16.3, 5.0, 20.5, bathWallMat, true); // X: -17.1..-15.5
+    this._addBox(1.6, 3.2, 0.22, -16.3, 5.0, 20.5, bathWallMat, true);
+    // Revestimento interno azulejado nas outras paredes do banheiro
+    this._addBox(0.05, 3.1, 8.3, -20.83, 4.95, 16.3, bathWallMat, false);
+    this._addBox(5.3, 3.1, 0.05, -18.2, 4.95, 12.18, bathWallMat, false);
+    this._addBox(0.05, 3.1, 8.3, -15.63, 4.95, 16.3, bathWallMat, false);
 
-    // --- 7. MOBÍLIA DO 2º ANDAR + ARMÁRIO COM A GLOCK 19X BEM ENQUADRADA ---
+    // Batentes de madeira nas 3 portas do 2º andar
+    [16.1, 24.5].forEach((dz) => {
+      this._addBox(0.28, 2.4, 0.08, -15.5, 4.6, dz - 0.88, trimMat, false);
+      this._addBox(0.28, 2.4, 0.08, -15.5, 4.6, dz + 0.88, trimMat, false);
+      this._addBox(0.28, 0.08, 1.84, -15.5, 5.8, dz, trimMat, false);
+    });
+    this._addBox(0.08, 2.4, 0.28, -18.78, 4.6, 20.5, trimMat, false);
+    this._addBox(0.08, 2.4, 0.28, -17.12, 4.6, 20.5, trimMat, false);
+    this._addBox(1.74, 0.08, 0.28, -17.95, 5.8, 20.5, trimMat, false);
+
+    // Rodapés nos quartos
+    this._addBox(8.2, 0.12, 0.04, -11.3, 3.46, 20.63, trimMat, false);
+    this._addBox(8.2, 0.12, 0.04, -11.3, 3.46, 20.37, trimMat, false);
+    this._addBox(8.2, 0.12, 0.04, -11.3, 3.46, 12.17, trimMat, false);
+    this._addBox(8.2, 0.12, 0.04, -11.3, 3.46, 30.83, trimMat, false);
+
     this._buildSecondFloorFurniture(trimMat);
-
-    // --- 8. MOBÍLIA DO TÉRREO (SALA + COZINHA COM PÉ DE CABRA) ---
     this._buildGroundFloorFurniture(trimMat);
   }
 
   _buildSecondFloorFurniture(woodMat) {
-    const bedSheetMat = new THREE.MeshStandardMaterial({ color: 0x4b5d73, roughness: 0.85 });
-    const pillowMat = new THREE.MeshStandardMaterial({ color: 0xd8dce3, roughness: 0.8 });
-    const cabinetBackMat = new THREE.MeshStandardMaterial({ color: 0xe3dac9, roughness: 0.75 }); // Fundo claro p/ destacar Glock
-    const porcelainMat = new THREE.MeshStandardMaterial({ color: 0xe8edf2, roughness: 0.25 });
+    const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x2b1c10, roughness: 0.65 });
+    const mattressMat = new THREE.MeshStandardMaterial({ color: 0xd9d4c7, roughness: 0.88 });
+    const quilt1Mat = new THREE.MeshStandardMaterial({
+      map: createFabricTexture('#3c5269', '#2b3b4d'),
+      roughness: 0.88,
+    });
+    const quilt2Mat = new THREE.MeshStandardMaterial({
+      map: createFabricTexture('#5e4334', '#422e23'),
+      roughness: 0.88,
+    });
+    const rug1Mat = new THREE.MeshStandardMaterial({
+      map: createFabricTexture('#6b3a2e', '#8c5848'),
+      roughness: 0.95,
+    });
+    const rug2Mat = new THREE.MeshStandardMaterial({
+      map: createFabricTexture('#3f4f47', '#5a6e64'),
+      roughness: 0.95,
+    });
+    const pillowMat = new THREE.MeshStandardMaterial({ color: 0xe6e8ed, roughness: 0.82 });
+    const cabinetBackMat = new THREE.MeshStandardMaterial({ color: 0xe3dac9, roughness: 0.75 });
+    const porcelainMat = new THREE.MeshStandardMaterial({ color: 0xf0f4f8, roughness: 0.22 });
+    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xc8d2dc, roughness: 0.25, metalness: 0.75 });
+    const cardboardMat = new THREE.MeshStandardMaterial({ color: 0x8f6d46, roughness: 0.88 });
 
-    // === QUARTO 1 (SPAWN): GUARDA-ROUPA ABERTO EM X = -7.52, Z = 24.8 (BEM NA FRENTE DO SPAWN) ===
+    // =========================================================
+    // 1. QUARTO 1 — SPAWN (X: -15.5 a -7.0, Z: 20.5 a 31.0)
+    // =========================================================
+
+    // Guarda-roupa aberto com Glock 19X (posição original preservada)
     const wardGroup = new THREE.Group();
     wardGroup.position.set(-7.52, 3.40, 24.8);
-    wardGroup.rotation.y = -Math.PI / 2; // Frente voltada para Oeste
+    wardGroup.rotation.y = -Math.PI / 2;
     this.group.add(wardGroup);
 
-    // Estrutura do armário (largura 1.56m, altura 2.24m, profundidade 0.64m)
     const wBottom = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.08, 0.64), woodMat);
     wBottom.position.set(0, 0.04, 0);
     wardGroup.add(wBottom);
@@ -524,28 +645,40 @@ export class ZombiesMapManager {
     wTop.position.set(0, 2.20, 0);
     wardGroup.add(wTop);
 
-    // Fundo claro interno (dá recorte perfeito na silhueta da Glock 19X)
     const wBack = new THREE.Mesh(new THREE.BoxGeometry(1.52, 2.16, 0.05), cabinetBackMat);
     wBack.position.set(0, 1.12, -0.29);
     wardGroup.add(wBack);
 
-    // Laterais do armário
     [-0.75, 0.75].forEach((lx) => {
       const side = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.16, 0.64), woodMat);
       side.position.set(lx, 1.12, 0);
       wardGroup.add(side);
     });
 
-    // Prateleira central onde a Glock repousa (Y = 3.40 + 1.24 = 4.64m -> altura do peito/olhos!)
     const mainShelf = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.04, 0.58), woodMat);
     mainShelf.position.set(0, 1.24, 0);
     wardGroup.add(mainShelf);
 
-    // Prateleira inferior + roupas dobradas
     const lowShelf = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.04, 0.58), woodMat);
     lowShelf.position.set(0, 0.58, 0);
     wardGroup.add(lowShelf);
 
+    // Varão + cabides no compartimento superior
+    const hangerRod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.46, 8), chromeMat);
+    hangerRod.rotation.z = Math.PI / 2;
+    hangerRod.position.set(0, 1.98, 0);
+    wardGroup.add(hangerRod);
+
+    [-0.45, -0.28, 0.35].forEach((hx, idx) => {
+      const shirt = new THREE.Mesh(
+        new THREE.BoxGeometry(0.06, 0.52, 0.38),
+        new THREE.MeshStandardMaterial({ color: idx === 0 ? 0x3b4d3e : 0x525c68, roughness: 0.9 })
+      );
+      shirt.position.set(hx, 1.68, 0);
+      wardGroup.add(shirt);
+    });
+
+    // Roupas dobradas + caixa no topo do guarda-roupa
     const foldedClothes = new THREE.Mesh(
       new THREE.BoxGeometry(0.45, 0.16, 0.36),
       new THREE.MeshStandardMaterial({ color: 0x3b4d3e, roughness: 0.9 })
@@ -553,7 +686,11 @@ export class ZombiesMapManager {
     foldedClothes.position.set(-0.35, 0.68, 0);
     wardGroup.add(foldedClothes);
 
-    // Portas do armário abertas para fora (112 graus)
+    const topBox = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.28, 0.44), cardboardMat);
+    topBox.position.set(0.32, 2.38, 0);
+    topBox.rotation.y = 0.15;
+    wardGroup.add(topBox);
+
     const leftDoor = new THREE.Mesh(new THREE.BoxGeometry(0.74, 2.12, 0.04), woodMat);
     leftDoor.position.set(-0.92, 1.12, 0.62);
     leftDoor.rotation.y = -1.15;
@@ -564,7 +701,6 @@ export class ZombiesMapManager {
     rightDoor.rotation.y = 1.15;
     wardGroup.add(rightDoor);
 
-    // Barra de LED quente interna no topo do armário iluminando a prateleira da arma
     const lightStrip = new THREE.Mesh(
       new THREE.BoxGeometry(1.2, 0.02, 0.06),
       new THREE.MeshBasicMaterial({ color: 0xffe4b5 })
@@ -572,15 +708,13 @@ export class ZombiesMapManager {
     lightStrip.position.set(0, 2.14, 0.05);
     wardGroup.add(lightStrip);
 
-    // GLOCK 19X ENQUADRADA NO CENTRO DA PRATELEIRA (Y = 4.66m)
     const glockMesh = createWorldGlockMesh();
     glockMesh.position.set(-0.04, 1.26, 0.05);
-    glockMesh.rotation.y = 0.62; // Angulada em 35° para mostrar slide, cano e empunhadura
+    glockMesh.rotation.y = 0.62;
     wardGroup.add(glockMesh);
 
     this._addCollider(-7.90, 3.40, 24.0, -7.15, 5.65, 25.6);
 
-    // Registra a Glock como item coletável com [F]
     this.lootItems.push({
       id: 'pickup_spawn_glock',
       type: 'weapon',
@@ -591,14 +725,88 @@ export class ZombiesMapManager {
       collected: false,
     });
 
-    // Cama do Quarto 1 (encostada na parede Sul Z = 29.4)
-    this._addBox(2.1, 0.52, 1.7, -9.2, 3.66, 29.5, bedSheetMat, true);
-    this._addBox(0.45, 0.14, 1.4, -8.4, 3.98, 29.5, pillowMat, false);
+    // Cama de Casal Detalhada (encostada na parede Leste, Z = 29.5)
+    this._addBox(2.15, 0.24, 1.72, -8.35, 3.58, 29.5, darkWoodMat, true); // Estrado
+    this._addBox(0.10, 1.15, 1.80, -7.24, 3.98, 29.5, darkWoodMat, true); // Cabeceira
+    this._addBox(2.04, 0.22, 1.64, -8.36, 3.80, 29.5, mattressMat, false); // Colchão
+    this._addBox(1.48, 0.24, 1.68, -8.65, 3.82, 29.5, quilt1Mat, false); // Edredom
+    this._addBox(0.42, 0.14, 0.64, -7.56, 3.97, 29.08, pillowMat, false); // Travesseiro 1
+    this._addBox(0.42, 0.14, 0.64, -7.56, 3.97, 29.92, pillowMat, false); // Travesseiro 2
+    // Tapete ao lado da cama
+    this._addBox(1.5, 0.02, 2.2, -10.35, 3.41, 29.3, rug1Mat, false);
 
-    // === QUARTO 2 (Z: 12.0..20.5) ===
-    this._addBox(2.0, 0.50, 1.2, -8.6, 3.65, 13.5, bedSheetMat, true);
-    // Escrivaninha com caixa de munição 9mm
-    this._addBox(0.8, 0.78, 1.6, -7.7, 3.79, 17.5, woodMat, true);
+    // Criado-mudo + Abajur Quente (X: -7.52, Z: 28.15)
+    this._addBox(0.52, 0.56, 0.54, -7.52, 3.68, 28.15, woodMat, true);
+    const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.10, 0.18, 10), chromeMat);
+    lampBase.position.set(-7.52, 4.05, 28.15);
+    this.group.add(lampBase);
+    const lampShade = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.11, 0.18, 0.22, 12),
+      new THREE.MeshStandardMaterial({
+        color: 0xffe0b2,
+        emissive: 0xffb74d,
+        emissiveIntensity: 0.85,
+        roughness: 0.7,
+      })
+    );
+    lampShade.position.set(-7.52, 4.24, 28.15);
+    this.group.add(lampShade);
+
+    const bedroomLight = new THREE.PointLight(0xffc98b, 2.2, 11.5, 1.8);
+    bedroomLight.position.set(-7.85, 4.45, 28.15);
+    this.group.add(bedroomLight);
+
+    // Luz de teto no corredor/escada para iluminar o 2º andar sem pesar no FPS
+    const hallBulb = new THREE.Mesh(
+      new THREE.SphereGeometry(0.11, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffe8c2 })
+    );
+    hallBulb.position.set(-16.6, 6.45, 24.5);
+    this.group.add(hallBulb);
+
+    const hallLight = new THREE.PointLight(0xffdfb0, 2.0, 13.0, 1.8);
+    hallLight.position.set(-16.6, 6.25, 24.5);
+    this.group.add(hallLight);
+
+    // Escrivaninha de Evacuação no lado Oeste do Quarto 1 (X: -15.0, Z: 22.0)
+    this._addBox(0.68, 0.06, 1.56, -15.0, 4.14, 22.0, woodMat, true); // Tampo
+    [21.3, 22.7].forEach((lz) => {
+      this._addBox(0.60, 0.72, 0.06, -15.0, 3.76, lz, darkWoodMat, false);
+    });
+    // Mala aberta revirada + lanterna caída (pista narrativa de fuga)
+    this._addBox(0.42, 0.14, 0.62, -15.0, 4.24, 21.75, darkWoodMat, false);
+    const suitcaseLid = this._addBox(0.04, 0.36, 0.62, -15.20, 4.42, 21.75, darkWoodMat, false);
+    suitcaseLid.rotation.z = -0.25;
+    const flashlight = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.032, 0.24, 8), chromeMat);
+    flashlight.rotation.z = Math.PI / 2;
+    flashlight.rotation.y = 0.5;
+    flashlight.position.set(-14.92, 4.20, 22.35);
+    this.group.add(flashlight);
+
+    // Quadro na parede Sul do Quarto 1
+    this._addBox(1.15, 0.78, 0.04, -11.4, 5.15, 20.64, darkWoodMat, false);
+    this._addBox(0.98, 0.62, 0.05, -11.4, 5.15, 20.65,
+      new THREE.MeshStandardMaterial({ color: 0x4b6358, roughness: 0.7 }), false);
+
+    // =========================================================
+    // 2. QUARTO 2 (X: -15.5 a -7.0, Z: 12.0 a 20.5)
+    // =========================================================
+
+    // Cama de Solteiro Detalhada (Z = 13.4)
+    this._addBox(2.05, 0.22, 1.24, -8.3, 3.56, 13.4, darkWoodMat, true);
+    this._addBox(0.09, 1.02, 1.30, -7.24, 3.92, 13.4, darkWoodMat, true);
+    this._addBox(1.96, 0.20, 1.16, -8.32, 3.76, 13.4, mattressMat, false);
+    this._addBox(1.38, 0.22, 1.20, -8.62, 3.78, 13.4, quilt2Mat, false);
+    const messyPillow = this._addBox(0.38, 0.13, 0.58, -7.58, 3.92, 13.35, pillowMat, false);
+    messyPillow.rotation.y = 0.22;
+    this._addBox(1.3, 0.02, 1.8, -10.1, 3.41, 13.6, rug2Mat, false);
+
+    // Mesa Lateral com 4 pernas + Caixa de Munição 9mm (X: -7.7, Z: 17.5)
+    this._addBox(0.82, 0.06, 1.56, -7.7, 4.14, 17.5, woodMat, true);
+    [[-8.04, 16.8], [-7.36, 16.8], [-8.04, 18.2], [-7.36, 18.2]].forEach(([lx, lz]) => {
+      this._addBox(0.06, 0.72, 0.06, lx, 3.76, lz, darkWoodMat, false);
+    });
+
     const ammoBox = this._addBox(0.24, 0.12, 0.18, -7.7, 4.24, 17.5,
       new THREE.MeshStandardMaterial({ color: 0x3f6b3c, roughness: 0.6 }), false);
     this.lootItems.push({
@@ -611,33 +819,83 @@ export class ZombiesMapManager {
       collected: false,
     });
 
-    // === BANHEIRO (X: -21.0..-15.5, Z: 12.0..20.5) ===
-    // Pia + Bancada + Kit Médico
-    this._addBox(0.65, 0.85, 1.3, -20.4, 3.82, 15.0, porcelainMat, true);
-    const medkit = this._addBox(0.28, 0.12, 0.22, -20.35, 4.31, 15.2,
+    // Estante de Livros na parede Oeste do Quarto 2 (X: -15.08, Z: 13.4)
+    this._addBox(0.46, 1.85, 1.26, -15.08, 4.32, 13.4, darkWoodMat, true);
+    [3.95, 4.45, 4.95].forEach((sy, sIdx) => {
+      this._addBox(0.42, 0.04, 1.18, -15.08, sy, 13.4, woodMat, false);
+      for (let b = 0; b < 4; b++) {
+        const book = this._addBox(
+          0.24,
+          0.26,
+          0.06,
+          -15.05,
+          sy + 0.15,
+          13.0 + b * 0.14 + sIdx * 0.06,
+          new THREE.MeshStandardMaterial({ color: (b + sIdx) % 2 === 0 ? 0x6e352c : 0x2f4858, roughness: 0.8 }),
+          false
+        );
+        if (b === 3) book.rotation.x = 0.28;
+      }
+    });
+
+    // Caixas de mudança no canto NW do Quarto 2
+    this._addBox(0.62, 0.48, 0.62, -14.8, 3.64, 19.6, cardboardMat, true);
+    const upperBox = this._addBox(0.48, 0.38, 0.48, -14.8, 4.07, 19.6, cardboardMat, false);
+    upperBox.rotation.y = 0.35;
+
+    // =========================================================
+    // 3. BANHEIRO (X: -21.0 a -15.5, Z: 12.0 a 20.5)
+    // =========================================================
+
+    // Gabinete + Bancada de Porcelana + Torneira + Espelho (Z = 15.0)
+    this._addBox(0.58, 0.74, 1.32, -20.42, 3.77, 15.0, woodMat, true); // Gabinete
+    this._addBox(0.66, 0.10, 1.40, -20.40, 4.19, 15.0, porcelainMat, false); // Tampo
+    // Torneira cromada
+    this._addBox(0.05, 0.16, 0.05, -20.66, 4.32, 14.85, chromeMat, false);
+    this._addBox(0.14, 0.04, 0.04, -20.60, 4.39, 14.85, chromeMat, false);
+    // Espelho com moldura acima da pia
+    this._addBox(0.05, 0.92, 1.18, -20.78, 5.15, 15.0, darkWoodMat, false);
+    this._addBox(0.06, 0.80, 1.06, -20.76, 5.15, 15.0,
+      new THREE.MeshStandardMaterial({ color: 0xbfd4e3, roughness: 0.12, metalness: 0.85 }), false);
+
+    // Kit Médico em destaque na bancada da pia
+    const medkit = this._addBox(0.28, 0.12, 0.22, -20.35, 4.30, 15.32,
       new THREE.MeshStandardMaterial({ color: 0xd93838, roughness: 0.4 }), false);
+    this._addBox(0.14, 0.13, 0.04, -20.35, 4.30, 15.32, porcelainMat, false);
+    this._addBox(0.04, 0.13, 0.14, -20.35, 4.30, 15.32, porcelainMat, false);
+
     this.lootItems.push({
       id: 'pickup_bath_medkit',
       type: 'medkit',
-      heal: 40,
-      prompt: '[F] Pegar Kit Médico (+40 HP)',
-      position: new THREE.Vector3(-20.35, 4.31, 15.2),
+      heal: 60,
+      prompt: '[F] Usar Kit Médico (+60 HP)',
+      position: new THREE.Vector3(-20.35, 4.30, 15.32),
       mesh: medkit,
       collected: false,
     });
 
-    // Vaso sanitário
-    this._addBox(0.42, 0.42, 0.55, -20.55, 3.61, 18.6, porcelainMat, true);
-    this._addBox(0.45, 0.55, 0.16, -20.65, 3.98, 18.9, porcelainMat, true);
+    // Vaso Sanitário Completo (base, assento e caixa acoplada em Z = 17.3)
+    this._addBox(0.46, 0.40, 0.44, -20.38, 3.60, 17.3, porcelainMat, true); // Base
+    this._addBox(0.52, 0.06, 0.48, -20.36, 3.83, 17.3, porcelainMat, false); // Tampa
+    this._addBox(0.22, 0.42, 0.48, -20.66, 4.04, 17.3, porcelainMat, false); // Caixa acoplada
 
-    // Box do chuveiro com vidro fosco
-    this._addBox(1.5, 0.06, 0.9, -19.6, 3.43, 13.0, porcelainMat, false);
-    const showerGlass = this._addBox(1.5, 2.2, 0.05, -19.6, 4.6, 13.45,
-      new THREE.MeshStandardMaterial({ color: 0xbfd4dc, roughness: 0.1, transparent: true, opacity: 0.35 }), true);
+    // Box de Chuveiro com vidro translúcido e chuveiro metálico (Z = 13.0)
+    const showerGlassMat = new THREE.MeshStandardMaterial({
+      color: 0xa8c8d8,
+      roughness: 0.15,
+      transparent: true,
+      opacity: 0.30,
+    });
+    this._addBox(1.42, 0.12, 1.42, -20.08, 3.46, 13.0, porcelainMat, false); // Base box
+    this._addBox(0.05, 1.95, 1.40, -19.40, 4.48, 13.0, showerGlassMat, true); // Vidro lateral
+    this._addBox(0.80, 1.95, 0.05, -20.38, 4.48, 13.68, showerGlassMat, true); // Vidro frontal
+    this._addBox(0.22, 0.04, 0.04, -20.68, 5.45, 13.0, chromeMat, false); // Cano chuveiro
+    this._addBox(0.08, 0.08, 0.08, -20.56, 5.42, 13.0, chromeMat, false); // Ducha
 
-    // Espelho acima da pia
-    this._addBox(0.05, 0.7, 0.9, -20.85, 4.6, 15.0,
-      new THREE.MeshStandardMaterial({ color: 0x9fb6c4, roughness: 0.05, metalness: 0.7 }), false);
+    // Tapete de banho + Toalheiro na parede Leste do banheiro
+    this._addBox(0.65, 0.02, 1.1, -19.2, 3.41, 15.2, rug1Mat, false);
+    this._addBox(0.06, 0.04, 0.72, -15.72, 4.65, 15.2, chromeMat, false);
+    this._addBox(0.04, 0.56, 0.58, -15.76, 4.38, 15.2, pillowMat, false);
   }
 
   _buildGroundFloorFurniture(woodMat) {

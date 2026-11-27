@@ -1,4 +1,4 @@
-SNAPSHOT DO PROJETO — 27/11/2026, 12:23:00
+SNAPSHOT DO PROJETO — 27/11/2026, 12:27:12
 
 ==================================================
 ARQUIVO: index.html
@@ -2686,6 +2686,12 @@ export class ZombiesMapManager {
       if (frontDoor && frontDoor.isOpen) { tx = -6.2; tz = 21.2; }
     }
 
+    // Desvio ativo: ignora o alvo normal e segue o waypoint lateral
+    if (z.detourT > 0) {
+      z.detourT -= dt;
+      tx = z.detourX; tz = z.detourZ;
+    }
+
     const dir = new THREE.Vector3(tx - pos.x, 0, tz - pos.z);
     const dist = dir.length();
     if (dist > 0.85) {
@@ -2695,6 +2701,25 @@ export class ZombiesMapManager {
     }
     this.resolveCollisions(pos, 0.38, true);
     z.groundY = this.getFloorHeight(pos);
+
+    // Detector de "preso": longe do jogador e quase sem deslocamento real
+    const goalD2 = (playerPos.x - pos.x) ** 2 + (playerPos.z - pos.z) ** 2;
+    const moved = Math.hypot(pos.x - (z.stuckLX ?? pos.x), pos.z - (z.stuckLZ ?? pos.z));
+    z.stuckLX = pos.x; z.stuckLZ = pos.z;
+    if (goalD2 > 1.0 && moved < Math.max(0.005, speed * dt * 0.3)) {
+      z.stuckT = (z.stuckT || 0) + dt;
+      if (z.stuckT > 0.9) {
+        z.stuckT = 0;
+        z.detourT = 1.8;
+        // alterna o lado a cada travamento pra não ficar oscilando no mesmo canto
+        z.detourSide = -(z.detourSide || (Math.random() < 0.5 ? 1 : -1));
+        const a = Math.atan2(tz - pos.z, tx - pos.x) + z.detourSide * 2.1;
+        z.detourX = pos.x + Math.cos(a) * 2.4;
+        z.detourZ = pos.z + Math.sin(a) * 2.4;
+      }
+    } else {
+      z.stuckT = Math.max(0, (z.stuckT || 0) - dt * 0.5);
+    }
   }
 
   update(dt) {

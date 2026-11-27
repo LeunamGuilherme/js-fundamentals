@@ -8,7 +8,6 @@ import { PERKS, applyPerk } from './js/perks.js';
 import { PackAPunchSystem } from './js/pap.js';
 import { ZombiesMapManager } from './js/map.js';
 import { playAK47Shot } from './js/ak47.js';
-import { PumpShotgun } from './js/pumpShotgun.js';
 
 // ---------- cena (crepúsculo — vibe CoD Zombies) ----------
 const scene = new THREE.Scene();
@@ -91,29 +90,13 @@ const weapons = {
   xm4: { name: 'XM4', mag: 30, magSize: 30, reserve: 180, reserveMax: 180, damage: 34, fireInterval: 0.085, reloadTime: 1.85, auto: true, spread: 0.012, pellets: 1, recoil: 0.011, vm: 'xm4' },
   ffar: { name: 'FFAR 1', mag: 25, magSize: 25, reserve: 175, reserveMax: 175, damage: 30, fireInterval: 0.066, reloadTime: 1.95, auto: true, spread: 0.015, pellets: 1, recoil: 0.009, vm: 'ffar' },
   ak47: { name: 'AK-47', mag: 30, magSize: 30, reserve: 180, reserveMax: 180, damage: 42, fireInterval: 0.1, reloadTime: 2.25, auto: true, spread: 0.016, pellets: 1, recoil: 0.016, vm: 'ak47' },
-  // M1887 pump-action: viewmodel externo (PumpShotgun) — recarga cartucho a cartucho
-  pump: { name: 'M1887 TRENCH', mag: 6, magSize: 6, reserve: 30, reserveMax: 30, damage: 18, fireInterval: 0.7, reloadTime: 2.0, auto: false, spread: 0.045, pellets: 8, recoil: 0.05, knockback: 0.16, vm: 'pump' },
-};
-
-// viewmodel externo da M1887 (modelo/animações próprias; não usa js/viewmodel.js)
-const pump = new PumpShotgun({ camera, magSize: 6, reserve: 30, pellets: 8 });
-camera.add(pump.group);
-pump.group.visible = false;
-pump.events.fire = () => sfx(Math.random() < 0.5 ? 'b12_shot.wav' : 'b12_shot2.wav', 0.95);
-pump.events.pumpBack = () => sfx('b12_open.wav', 0.55);
-pump.events.pumpForward = () => sfx('b12_close.wav', 0.6);
-pump.events.shellInsert = () => sfx('b12_shell.wav', 0.8);
-pump.events.empty = () => { beep(320, 0.06, 0.05); tryReload(); };
-pump.events.ammo = (m, r) => {
-  weapons.pump.mag = m; weapons.pump.reserve = r;
-  if (current === 'pump') hud.ammo(m, r);
 };
 // ids dos wall buys do mapa -> armas internas
 const buyToWeapon = { olympia: 'shotgun', mp5: 'mp5', xm4: 'xm4', ffar1: 'ffar', ak47: 'ak47' };
-const weaponSlots = { Digit1: 'pistol', Digit2: 'mp5', Digit3: 'shotgun', Digit4: 'ffar', Digit5: 'xm4', Digit6: 'ak47', Digit7: 'pump' };
-// M1887 é a arma principal do teste atual (convenção: arma nova vira inicial)
-let current = 'pump';
-let owned = new Set(['pump']);
+const weaponSlots = { Digit1: 'pistol', Digit2: 'mp5', Digit3: 'shotgun', Digit4: 'ffar', Digit5: 'xm4', Digit6: 'ak47' };
+// convenção: arma nova implementada vira a arma inicial (facilita testar) — Glock fica de secundária
+let current = 'ak47';
+let owned = new Set(['pistol', 'ak47']);
 let fireTimer = 0, mouseDown = false, ads = false, triggerFree = true;
 let recoilPitch = 0, regenWait = 0, regenTick = 0;
 
@@ -216,7 +199,6 @@ function spawnPowerup(pos) {
 function collectPowerup(kind) {
   if (kind === 'ammo') {
     for (const w of Object.values(weapons)) { w.mag = w.magSize; w.reserve = w.reserveMax; }
-    pump.mag = weapons.pump.mag; pump.reserve = weapons.pump.reserve; // sincroniza munição interna do modelo
     hud.ammo(weapons[current].mag, weapons[current].reserve);
     hud.announce('MUNIÇÃO MÁXIMA', 1200);
   } else {
@@ -231,27 +213,23 @@ const keys = {};
 addEventListener('keydown', e => {
   keys[e.code] = true;
   if (e.code === 'KeyR') tryReload();
-  if (e.code === 'KeyX' && current !== 'pump') vm && vm.inspect();
+  if (e.code === 'KeyX') vm && vm.inspect();
   const slot = weaponSlots[e.code];
   if (slot && owned.has(slot)) switchWeapon(slot);
 });
 
 function switchWeapon(id) {
-  if (id === current || !weapons[id] || !vm || vm.busy) return;
-  if (current === 'pump' && pump.busy) return;
+  if (id === current || !vm || vm.busy) return;
   current = id;
   const w = weapons[id];
-  const isPump = w.vm === 'pump';
-  vm.setWeapon(isPump ? null : w.vm);
+  vm.setWeapon(w.vm);
   vm.setSlideLocked(false);
-  pump.group.visible = isPump;
   hud.ammo(w.mag, w.reserve, w.name);
 }
-const slotOrder = ['pistol', 'ffar', 'mp5', 'shotgun', 'pump', 'xm4', 'ak47'];
+const slotOrder = ['pistol', 'ffar', 'mp5', 'shotgun', 'xm4', 'ak47'];
 addEventListener('wheel', e => {
   if (!document.pointerLockElement || !vm || vm.busy) return;
   const list = slotOrder.filter(id => owned.has(id));
-  if (!list.length) return;
   const i = list.indexOf(current);
   switchWeapon(list[(i + (e.deltaY > 0 ? 1 : -1) + list.length) % list.length]);
 }, { passive: true });
@@ -264,7 +242,7 @@ addEventListener('mousedown', e => {
     const w = weapons[current];
     if (w && !w.auto && triggerFree) {
       triggerFree = false;
-      if (fireTimer <= 0 && vm && !vm.busy && !(current === 'pump' && pump.busy)) { shoot(); fireTimer = w.fireInterval; }
+      if (fireTimer <= 0 && vm && !vm.busy) { shoot(); fireTimer = w.fireInterval; }
     }
   }
   if (e.button === 2) { ads = true; hud.ads(true); }
@@ -278,7 +256,6 @@ let mouseDX = 0, mouseDY = 0;
 addEventListener('mousemove', e => {
   if (!document.pointerLockElement) return;
   mouseDX += e.movementX; mouseDY += e.movementY;
-  if (current === 'pump') pump.addLookDelta(e.movementX, e.movementY);
   player.yaw -= e.movementX * 0.0021 * (ads ? 0.6 : 1);
   player.pitch = Math.max(-1.45, Math.min(1.45, player.pitch - e.movementY * 0.0021 * (ads ? 0.6 : 1)));
 });
@@ -305,7 +282,6 @@ addEventListener('keydown', e => { if (e.code === 'KeyF' && fHoldT < 0) { fHoldT
 addEventListener('keyup', e => { if (e.code === 'KeyF') { if (!fUsed && fHoldT >= 0 && fHoldT < 0.55) tryBuy(false); fHoldT = -1; } });
 
 function tryReload() {
-  if (current === 'pump') { pump.reload(); return; } // recarga cartucho a cartucho é do próprio modelo
   const w = weapons[current];
   if (!vm || !w || w.mag >= w.magSize || w.reserve <= 0 || vm.busy) return;
   vm.reload(w.reloadTime);
@@ -341,8 +317,7 @@ function tryBuy(ammoOnly) {
         current = item.id;
         const w = weapons[item.id];
         w.mag = w.magSize; w.reserve = w.reserveMax;
-        vm.setWeapon(w.vm === 'pump' ? null : w.vm);
-        pump.group.visible = w.vm === 'pump';
+        vm.setWeapon(w.vm);
         vm.setSlideLocked(false);
         hud.ammo(w.mag, w.reserve, w.name);
         hud.announce(w.name, 900);
@@ -413,8 +388,7 @@ function tryBuy(ammoOnly) {
       current = wid;
       const w = weapons[wid];
       w.mag = w.magSize; w.reserve = w.reserveMax;
-      vm.setWeapon(w.vm === 'pump' ? null : w.vm);
-      pump.group.visible = w.vm === 'pump';
+      vm.setWeapon(w.vm);
       vm.setSlideLocked(false);
       hud.points(player.points);
       hud.ammo(w.mag, w.reserve, w.name);
@@ -443,40 +417,6 @@ const _dir = new THREE.Vector3();
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3();
 function shoot() {
   const w = weapons[current];
-  if (current === 'pump') {
-    if (vm && vm.busy) return;
-    const dirs = pump.fire(); // null se ocupado/seco (events.empty cuida do reload)
-    if (!dirs) return;
-    recoilPitch += w.recoil;
-    const origin = camera.getWorldPosition(new THREE.Vector3());
-    for (const dir of dirs) {
-      raycaster.set(origin, dir);
-      raycaster.far = 60;
-      const hits = raycaster.intersectObjects(zombies.filter(z => !z.dead).map(z => z.root), true);
-      if (!hits.length) continue;
-      const h = hits[0];
-      const z = h.object.userData.zombie;
-      if (!z) continue;
-      const isHead = h.point.y > z.root.position.y + 1.5;
-      if (w.knockback) z.root.position.addScaledVector(dir, w.knockback);
-      const res = z.hit(instaT > 0 ? 9999 : w.damage, isHead);
-      if (res === 'kill') {
-        player.points += isHead ? 100 : 60;
-        hud.hitmarker(true);
-        beep(950, 0.04, 0.05);
-        blood(h.point);
-        if (Math.random() < 0.1) spawnPowerup(z.root.position);
-      } else if (res === 'hit') {
-        player.points += 10;
-        hud.hitmarker(isHead);
-        beep(isHead ? 1400 : 1900, 0.03, 0.035);
-        blood(h.point);
-      }
-      hud.points(player.points);
-    }
-    hud.ammo(pump.mag, pump.reserve);
-    return;
-  }
   if (!w || w.mag <= 0 || (vm && vm.busy)) { if (w && w.mag <= 0) tryReload(); return; }
   w.mag--;
   if (current === 'pistol' || current === 'xm4' || current === 'ffar') sfx(Math.random() < 0.5 ? 'x16_shot.wav' : 'x16_shot2.wav', 0.75);
@@ -735,23 +675,15 @@ function loop() {
     });
     mouseDX = mouseDY = 0;
   }
-  pump.setAiming(ads && current === 'pump');
-  pump.setMoveAmount(
-    (keys['KeyW'] || keys['KeyA'] || keys['KeyS'] || keys['KeyD']) ? (player.sprinting ? 1 : 0.55) : 0
-  );
-  pump.update(dt);
   renderer.render(scene, camera);
 }
 
 createViewModel(camera).then(v => {
   vm = v;
-  const startIsPump = current === 'pump';
-  vm.setWeapon(startIsPump ? null : weapons[current].vm);
-  pump.group.visible = startIsPump;
+  vm.setWeapon(weapons[current].vm);
   if (location.search.includes('ak')) {
     owned.add('ak47'); current = 'ak47';
     vm.setWeapon('ak47');
-    pump.group.visible = false;
     hud.ammo(weapons.ak47.mag, weapons.ak47.reserve, weapons.ak47.name);
   }
   while (pendingPap-- > 0) {

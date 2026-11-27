@@ -2,6 +2,7 @@
 // recuo de ferrolho animado, muzzle flash, ejeção de cápsula, inspeção (X)
 import * as THREE from 'three';
 import { createAK47Viewmodel, AK47_CONFIG } from './ak47.js';
+import { createOlympiaViewmodel, OLYMPIA_CONFIG } from './olympia.js';
 
 const PALETTE = {
   slide_black: 0x1b1d20, ridge: 0x3d4146, frame_fde: 0xa68f68, frame_dark: 0x8e7952,
@@ -720,91 +721,27 @@ function woodTexture() {
 }
 
 function buildOlympia() {
-  const METAL = 0x1f2124, STEELC = 0x6e7378, DARKC = 0x141518, BRASS = 0xc8a24a;
-  const woodMat = new THREE.MeshStandardMaterial({ map: woodTexture(), roughness: 0.55, metalness: 0.05 });
-  const woodBox = (w, h, d, x, y, z) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), woodMat);
-    m.position.set(x, y, z);
-    return m;
-  };
-  const g = new THREE.Group();
-
-  // conjunto dos canos: gira na dobradiça durante a recarga break-action
-  const barrelG = new THREE.Group();
-  barrelG.position.set(0, 0.03, 0.1);
-  g.add(barrelG);
-
-  // dois canos finos empilhados (over-under)
-  const barrelGeo = new THREE.CylinderGeometry(0.015, 0.015, 0.72, 10);
-  barrelGeo.rotateX(Math.PI / 2);
-  const bm = new THREE.MeshStandardMaterial({ color: METAL, roughness: 0.45, metalness: 0.7 });
-  for (const y of [0.032, 0.002]) {
-    const b = new THREE.Mesh(barrelGeo, bm);
-    b.position.set(0, y, -0.41);
-    barrelG.add(b);
-  }
-  const muzzGeo = new THREE.CylinderGeometry(0.017, 0.017, 0.03, 10);
-  muzzGeo.rotateX(Math.PI / 2);
-  const muzzMat = new THREE.MeshStandardMaterial({ color: 0x0c0d0f, roughness: 0.4, metalness: 0.7 });
-  for (const y of [0.032, 0.002]) {
-    const m = new THREE.Mesh(muzzGeo, muzzMat);
-    m.position.set(0, y, -0.755);
-    barrelG.add(m);
-  }
-  // rib ventilada: slats espaçados (vãos = respiros) + bead de latão na ponta
-  for (let i = 0; i < 9; i++)
-    barrelG.add(box(0.012, 0.006, 0.045, METAL, 0, 0.053, -0.12 - i * 0.072, { metal: 0.7, rough: 0.4 }));
-  barrelG.add(box(0.006, 0.008, 0.006, BRASS, 0, 0.062, -0.74, { metal: 0.8, rough: 0.3 }));
-  // forend de madeira sob o cano inferior + mão esquerda (acompanha os canos)
-  barrelG.add(woodBox(0.052, 0.042, 0.3, 0, -0.028, -0.4));
-  barrelG.add(woodBox(0.046, 0.036, 0.05, 0, -0.028, -0.56));
-  // âncoras: esquerda C-clamp no forend (dentro do barrelG — acompanha a ação)
+  const g = createOlympiaViewmodel();
   const anchors = {
-    leftHandTarget: { pos: new THREE.Vector3(-0.075, -0.055, -0.35), rot: new THREE.Euler(0.1, Math.PI / 2 - 0.15, 0.3) },
-    rightHandTarget: { pos: new THREE.Vector3(0.085, -0.075, 0.31), rot: new THREE.Euler(-Math.PI / 2, -Math.PI / 2 + 0.1, 0.15) },
+    leftHandTarget: { pos: OLYMPIA_CONFIG.leftHandOffset },
+    rightHandTarget: { pos: OLYMPIA_CONFIG.rightHandOffset },
   };
   const arms = createTacticalArms();
   arms.applyWeaponPose({
     leftHandOffset: anchors.leftHandTarget.pos,
     rightHandOffset: anchors.rightHandTarget.pos,
-    leftElbow: new THREE.Vector3(-0.35, -0.6, 0.0),
-    rightElbow: new THREE.Vector3(0.32, -0.45, 0.55),
+    leftElbow: new THREE.Vector3(-0.5, -0.32, 0.05),
+    rightElbow: new THREE.Vector3(0.3, -0.42, 0.32),
   });
   g.add(arms);
-  // mão+antebraço esquerdos vão pro barrelG — acompanham o break-action na recarga
-  barrelG.add(arms.leftHand, arms.leftForearm);
-  arms.leftHand.position.sub(barrelG.position);
-  arms.leftForearm.position.sub(barrelG.position);
-
-  // receiver de aço + tangente + break-lever
-  g.add(box(0.07, 0.09, 0.16, STEELC, 0, 0.01, 0.16, { metal: 0.65, rough: 0.35 }));
-  g.add(box(0.05, 0.02, 0.1, STEELC, 0, 0.058, 0.18, { metal: 0.65, rough: 0.35 }));
-  const lever = box(0.045, 0.012, 0.03, DARKC, 0.008, 0.072, 0.2, { metal: 0.7, rough: 0.35 });
-  lever.rotation.y = 0.25;
-  g.add(lever);
-  // guarda-mato curvo (meio anel embaixo) + gatilho
-  const tgGeo = new THREE.TorusGeometry(0.028, 0.0045, 6, 12, Math.PI);
-  tgGeo.rotateZ(Math.PI);
-  tgGeo.rotateY(Math.PI / 2);
-  const tg = new THREE.Mesh(tgGeo, new THREE.MeshStandardMaterial({ color: DARKC, roughness: 0.5, metalness: 0.6 }));
-  tg.position.set(0, -0.045, 0.13);
-  g.add(tg);
-  const trig = box(0.01, 0.04, 0.012, 0x0a0a0a, 0, -0.03, 0.145);
-  trig.rotation.x = 0.3;
-  g.add(trig);
-
-  // coronha Monte Carlo: corpo inclinado + comb (cheek rest) + buttpad de borracha
-  const st1 = woodBox(0.055, 0.1, 0.4, 0, -0.02, 0.44); st1.rotation.x = 0.18;
-  const comb = woodBox(0.048, 0.032, 0.24, 0, 0.045, 0.46); comb.rotation.x = 0.14;
-  const wrist = woodBox(0.045, 0.1, 0.07, 0, -0.055, 0.3); wrist.rotation.x = 0.55;
-  g.add(st1, comb, wrist);
-  const pad = box(0.052, 0.12, 0.024, 0x16171a, 0, -0.055, 0.645, { rough: 0.9 });
-  pad.rotation.x = 0.18;
-  g.add(pad);
-
-  const K = 0.78;
-  g.scale.setScalar(K);
-  return { group: g, sightY: 0.07 * K, muzzleZ: -0.77 * K, barrelG, anchors };
+  return {
+    group: g, sightY: 0.052, muzzleZ: -0.5,
+    arms, handL: arms.leftHand, handL0: arms.leftHand.position.clone(),
+    moveHandL: p => arms.moveLeftHand(p), anchors,
+    ownAnims: true, // coreografia própria (animRoot): saque com snap, recarga 2 balotes, forend no tiro
+    followHandL: true,
+    triggerBlowback: () => g.triggerFire(),
+  };
 }
 
 // ---------- XM4: rifle de assalto (receiver oliva, handguard canelado) ----------
@@ -1342,7 +1279,7 @@ export async function createViewModel(camera) {
   const POSES = {
     pistol: { pos: new THREE.Vector3(0.035, -0.115, -0.4), rot: new THREE.Euler(-0.02, 0.09, 0.15), adsPos: new THREE.Vector3(0, -0.0304, -0.3) },
     mp5: { pos: new THREE.Vector3(0.115, -0.215, -0.58), rot: new THREE.Euler(0.05, 0.11, 0.26), adsPos: new THREE.Vector3(0, -0.099, -0.38) },
-    olympia: { pos: new THREE.Vector3(0.135, -0.24, -0.62), rot: new THREE.Euler(0.05, 0.1, 0.21), adsPos: new THREE.Vector3(0, -0.052, -0.5) },
+    olympia: { pos: OLYMPIA_CONFIG.hipPosition, rot: OLYMPIA_CONFIG.hipRotation, adsPos: OLYMPIA_CONFIG.adsPosition },
     xm4: { pos: new THREE.Vector3(0.135, -0.155, -0.42), rot: new THREE.Euler(0.03, 0.045, 0.21), adsPos: new THREE.Vector3(0, -0.072, -0.3) },
     ffar: { pos: new THREE.Vector3(0.13, -0.16, -0.4), rot: new THREE.Euler(0.025, 0.04, 0.22), adsPos: new THREE.Vector3(0, -0.088, -0.28) },
     ak47: { pos: AK47_CONFIG.hipPosition, rot: AK47_CONFIG.hipRotation, adsPos: AK47_CONFIG.adsPosition },
@@ -1424,7 +1361,6 @@ export async function createViewModel(camera) {
         const t = st.reloadT / st.reloadDur;
         if (t >= 1) {
           st.reloadT = -1;
-          olympia.barrelG.rotation.x = 0;
           if (mp5.magG) {
             mp5.magG.position.set(0, 0, 0);
             mp5.maneta.position.z = -0.26;
@@ -1457,14 +1393,6 @@ export async function createViewModel(camera) {
           W.moveHandL(hp);
           // charging handle puxa 68%→80% e solta 80%→86% (XM4; FFAR não tem)
           if (W.charging) W.charging.position.z = 0.045 * sm(seg(0.66, 0.8)) * (1 - sm(seg(0.8, 0.86)));
-        } else if (st.weapon === 'olympia') {
-          // break-action: canos mergulham na dobradiça, depois trancam de volta
-          const seg = (a, b) => Math.min(1, Math.max(0, (t - a) / (b - a)));
-          const sm = u => u * u * (3 - 2 * u);
-          const d = sm(seg(0.08, 0.4)) * (1 - sm(seg(0.62, 0.88)));
-          olympia.barrelG.rotation.x = -d * 0.55;
-          pos.y -= d * 0.05;
-          rot.x += d * 0.1;
         } else if (st.weapon === 'mp5' && mp5.magG) {
           const seg = (a, b) => Math.min(1, Math.max(0, (t - a) / (b - a)));
           const sm = u => u * u * (3 - 2 * u);

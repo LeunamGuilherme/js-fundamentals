@@ -86,7 +86,7 @@ const player = {
 const weapons = {
   pistol: { name: 'GLOCK 19X', mag: 17, magSize: 17, reserve: 102, reserveMax: 102, damage: 24, fireInterval: 0.085, reloadTime: 1.45, auto: false, spread: 0.013, pellets: 1, recoil: 0.012, vm: 'pistol' },
   mp5: { name: 'MP5 SD', mag: 30, magSize: 30, reserve: Infinity, reserveMax: Infinity, damage: 26, fireInterval: 0.075, reloadTime: 2.1, auto: true, spread: 0.014, pellets: 1, recoil: 0.008, vm: 'mp5' },
-  shotgun: { name: 'OLYMPIA', mag: 2, magSize: 2, reserve: 38, reserveMax: 38, damage: 26, fireInterval: 0.3, reloadTime: 1.5, auto: false, spread: 0.035, pellets: 8, recoil: 0.06, knockback: 0.14, vm: 'olympia' },
+  shotgun: { name: 'OLYMPIA', mag: 2, magSize: 2, reserve: 38, reserveMax: 38, damage: 28, fireInterval: 0.32, reloadTime: 2.35, auto: false, spread: 0.068, pellets: 8, recoil: 0.06, knockback: 0.14, vm: 'olympia' },
   xm4: { name: 'XM4', mag: 30, magSize: 30, reserve: 180, reserveMax: 180, damage: 34, fireInterval: 0.085, reloadTime: 1.85, auto: true, spread: 0.012, pellets: 1, recoil: 0.011, vm: 'xm4' },
   ffar: { name: 'FFAR 1', mag: 25, magSize: 25, reserve: 175, reserveMax: 175, damage: 30, fireInterval: 0.066, reloadTime: 1.95, auto: true, spread: 0.015, pellets: 1, recoil: 0.009, vm: 'ffar' },
   ak47: { name: 'AK-47', mag: 30, magSize: 30, reserve: 180, reserveMax: 180, damage: 42, fireInterval: 0.1, reloadTime: 2.25, auto: true, spread: 0.016, pellets: 1, recoil: 0.016, vm: 'ak47' },
@@ -286,14 +286,7 @@ function tryReload() {
   const w = weapons[current];
   if (!vm || !w || w.mag >= w.magSize || w.reserve <= 0 || vm.busy) return;
   vm.reload(w.reloadTime);
-  if (current === 'shotgun') {
-    // recarga break-action: abre → shell → shell → tranca
-    const rt = w.reloadTime * 1000;
-    sfx('b12_open.wav', 0.9);
-    setTimeout(() => sfx('b12_shell.wav', 0.9), rt * 0.32);
-    setTimeout(() => sfx('b12_shell.wav', 0.9), rt * 0.52);
-    setTimeout(() => sfx('b12_close.wav', 0.9), rt * 0.78);
-  } else if (current === 'pistol' || current === 'xm4' || current === 'ffar') {
+  if (current === 'pistol' || current === 'xm4' || current === 'ffar') {
     // recarga: mag sai → mag entra → ferrolho/charging handle
     const rt = w.reloadTime * 1000;
     sfx('x16_magout.wav', 0.9);

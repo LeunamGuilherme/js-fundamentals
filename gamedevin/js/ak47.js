@@ -653,8 +653,18 @@ export function createAK47Viewmodel() {
     reloadDuration: 2.25,
     onReloadComplete: null,
     reloadAmmoApplied: false,
+    spentEjected: false,
     leftHandAnchor: new THREE.Vector3(-0.020, -0.004, -0.165),
   };
+  let spentMagGroup = null;
+  const spentMagVel = new THREE.Vector3();
+  const spentMagAngVel = new THREE.Vector3();
+
+  function clearSpentMag() {
+    if (!spentMagGroup) return;
+    if (spentMagGroup.parent) spentMagGroup.parent.remove(spentMagGroup);
+    spentMagGroup = null;
+  }
 
   /**
    * Converte uma coordenada local de animRoot (ex: alavanca do ferrolho na direita +X)
@@ -685,6 +695,7 @@ export function createAK47Viewmodel() {
 
   gun.triggerEquip = function () {
     state.isReloading = false;
+    clearSpentMag();
     state.isEquipping = true;
     state.equipTime = 0;
     playAK47EquipSound();
@@ -692,11 +703,20 @@ export function createAK47Viewmodel() {
 
   gun.triggerReload = function (onCompleteCallback) {
     if (state.isReloading) return;
+    clearSpentMag();
     state.isEquipping = false;
     state.isReloading = true;
     state.reloadTime = 0;
     state.reloadAmmoApplied = false;
+    state.spentEjected = false;
     state.onReloadComplete = onCompleteCallback || null;
+    spentMagGroup = magGroup.clone(true);
+    spentMagGroup.position.copy(magGroup.position);
+    spentMagGroup.rotation.copy(magGroup.rotation);
+    spentMagGroup.scale.copy(magGroup.scale);
+    animRoot.add(spentMagGroup);
+    magGroup.position.set(0, -0.35, -0.045);
+    magGroup.rotation.set(0.52, 0, 0);
     playAK47ReloadSound();
   };
 
@@ -802,29 +822,56 @@ export function createAK47Viewmodel() {
         targetRotZ = THREE.MathUtils.lerp(0.74, 0, ease);
       }
 
-      if (t >= 0.14 && t < 0.38) {
-        const k = (t - 0.14) / 0.24;
-        magGroup.rotation.x = -0.48 * k;
-        magGroup.position.y = 0.002 - 0.25 * (k * k);
-        magGroup.position.z = -0.012 - 0.055 * k;
-      } else if (t >= 0.38 && t < 0.60) {
-        const k = (t - 0.38) / 0.22;
-        const ease = 1 - Math.pow(1 - k, 2.5);
-        magGroup.rotation.x = -0.48 * (1 - ease);
-        magGroup.position.y = THREE.MathUtils.lerp(-0.248, 0.002, ease);
-        magGroup.position.z = THREE.MathUtils.lerp(-0.067, -0.012, ease);
+      if (t < 0.10) {
+        magGroup.position.set(0, -0.35, -0.045);
+        magGroup.rotation.set(0.52, 0, 0);
+      } else if (t < 0.22) {
+        const k = (t - 0.10) / 0.12;
+        const ease = 1 - Math.pow(1 - k, 2.2);
+        magGroup.position.set(0, THREE.MathUtils.lerp(-0.35, -0.032, ease), THREE.MathUtils.lerp(-0.045, -0.026, ease));
+        magGroup.rotation.set(0.52, 0, 0);
+      } else if (t < 0.55) {
+        if (!state.spentEjected && spentMagGroup) {
+          state.spentEjected = true;
+          spentMagVel.set(0.42, -0.45, -0.85);
+          spentMagAngVel.set(-8.5, 2.2, 6.4);
+        }
+        const k = (t - 0.22) / 0.33;
+        if (k < 0.45) {
+          const p = k / 0.45;
+          const ease = p * p * (3 - 2 * p);
+          magGroup.position.set(0, THREE.MathUtils.lerp(-0.032, -0.006, ease), THREE.MathUtils.lerp(-0.026, -0.016, ease));
+          magGroup.rotation.set(THREE.MathUtils.lerp(0.52, 0.34, ease), 0, 0);
+        } else {
+          const p = (k - 0.45) / 0.55;
+          const ease = 1 - Math.pow(1 - p, 2.6);
+          const tap = p > 0.85 ? Math.sin(((p - 0.85) / 0.15) * Math.PI) * 0.006 : 0;
+          magGroup.position.set(0, THREE.MathUtils.lerp(-0.006, 0.002, ease) + tap, THREE.MathUtils.lerp(-0.016, -0.012, ease));
+          magGroup.rotation.set(0.34 * (1 - ease), 0, 0);
+        }
       } else {
-        magGroup.rotation.x = 0;
-        magGroup.position.set(0, 0.002, -0.012);
-        if (t >= 0.60 && !state.reloadAmmoApplied) {
+        const tap = t < 0.60 ? Math.sin(((t - 0.55) / 0.05) * Math.PI) * 0.006 : 0;
+        magGroup.rotation.set(0, 0, 0);
+        magGroup.position.set(0, 0.002 + tap, -0.012);
+        if (!state.reloadAmmoApplied) {
           state.reloadAmmoApplied = true;
           if (state.onReloadComplete) state.onReloadComplete();
         }
       }
 
+      if (state.spentEjected && spentMagGroup) {
+        spentMagGroup.position.addScaledVector(spentMagVel, clampedDt);
+        spentMagVel.y -= 6.0 * clampedDt;
+        spentMagGroup.rotation.x += spentMagAngVel.x * clampedDt;
+        spentMagGroup.rotation.y += spentMagAngVel.y * clampedDt;
+        spentMagGroup.rotation.z += spentMagAngVel.z * clampedDt;
+        if (spentMagGroup.position.y < -1.1) clearSpentMag();
+      }
+
       if (t >= 1) {
         state.isReloading = false;
-        magGroup.rotation.x = 0;
+        clearSpentMag();
+        magGroup.rotation.set(0, 0, 0);
         magGroup.position.set(0, 0.002, -0.012);
       }
     }
@@ -851,7 +898,7 @@ export function createAK47Viewmodel() {
       // Mão começa em z = -0.012 e recua até z = +0.046 (PARA TRÁS junto com a manopla)
       syncHandToAnimRootPoint(0.034, 0.028, -0.012 + state.boltOffset);
     } else if (customHandMode === 'MAGAZINE') {
-      syncHandToAnimRootPoint(-0.018, magGroup.position.y - 0.11, magGroup.position.z - 0.025);
+      syncHandToAnimRootPoint(-0.018, magGroup.position.y - 0.115, magGroup.position.z - 0.032);
     } else {
       syncHandToAnimRootPoint(-0.020, -0.004, -0.165);
     }

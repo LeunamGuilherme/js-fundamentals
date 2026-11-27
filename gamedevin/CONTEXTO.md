@@ -55,3 +55,11 @@ Regra do projeto: arma nova implementada vira a arma inicial (facilita testar).
 3. Anti-bunny-hop implementado
 4. OLYMPIA v2 (js/olympia.js) substitui o modelo antigo em caixas
 5. Limpeza: pistola.json (3.1MB órfão), PNGs de teste, scripts one-off removidos
+
+## Specs em STANDBY (não implementar sem ordem expressa)
+- `docs/especifica_o_bot_telemetria_e_revive.md` — bot aliado por behavioral cloning:
+  Etapa 1 gravador de telemetria 10Hz (frames obs→act relativos ao player, export JSON);
+  Etapa 2 bot híbrido (MLP treinado + navegação determinística por zonas);
+  Etapa 3 squad/revive (estado DOWNED, bleedout 28s, revive 3.5s segurando [F]).
+  ATENÇÃO p/ quando ativar: `getFloorHeight` citado na spec NÃO existe no mapa revertido
+  (era da Casa Spawn de 2 andares) — dropar ou reimplementar conforme necessidade.

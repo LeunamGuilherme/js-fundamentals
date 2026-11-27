@@ -774,9 +774,9 @@ function loop() {
       if (bot.status === 'ALIVE') toxicGas.update(dt, bot.root.position, d => bot.takeDamage(d, onBotDowned));
     }
 
-    // bleedout do aliado + ícone de revive com countdown
+    // bleedout do aliado + ícone de revive com countdown (congela durante o revive)
     if (bot && bot.status === 'DOWNED') {
-      bot.bleedT -= dt;
+      if (!(reviveNear && fHoldT >= 0)) bot.bleedT -= dt;
       if (bot.bleedT <= 0) { bot.die(); hud.announce('ALIADO MORTO', 2200); }
     }
     const allySec = bot && bot.status === 'DOWNED' ? Math.max(0, Math.ceil(bot.bleedT)) : -1;
@@ -786,7 +786,7 @@ function loop() {
 
     // sangramento do DOWNED + fim de jogo (squad wipe ou bleedout)
     if (player.status === 'DOWNED') {
-      player.bleedT -= dt;
+      if (!(bot && bot.reviving)) player.bleedT -= dt;
       if (player.bleedT <= 0 || !bot || bot.status !== 'ALIVE') {
         player.status = 'DEAD';
         document.exitPointerLock();

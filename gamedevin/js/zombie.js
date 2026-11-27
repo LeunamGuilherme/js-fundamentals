@@ -79,6 +79,7 @@ export class Zombie {
     this.damage = Math.min(14 + (round - 1) * 4, 40);
     this.attackCd = 0;
     this.walkT = Math.random() * 10;
+    this.groundY = 0; // altura do piso sob o zumbi (moveZombie atualiza p/ escadas)
     this.dead = false;
     this.deathT = -1;
   }
@@ -108,7 +109,7 @@ export class Zombie {
     if (this.dead) {
       this.deathT += dt;
       this.root.rotation.x = Math.min(this.deathT * 3, Math.PI / 2);
-      this.root.position.y = -Math.min(this.deathT * 0.4, 0.5);
+      this.root.position.y = this.groundY - Math.min(this.deathT * 0.4, 0.5);
       if (this.deathT > 1.6) { this.scene.remove(this.root); return false; }
       return true;
     }
@@ -121,8 +122,9 @@ export class Zombie {
       this.root.rotation.y = Math.atan2(dir.x, dir.z);
     }
 
-    // ataca só depois de pular a janela e estar em alcance (movimento é do map.moveZombie)
-    if (this.hasEnteredArena && dist <= 1.3) {
+    // ataca só depois de pular a janela e estar em alcance 3D (movimento é do map.moveZombie)
+    const dy = Math.abs(playerPos.y - this.root.position.y);
+    if (this.hasEnteredArena && dist <= 1.3 && dy < 1.6) {
       this.attackCd -= dt;
       if (this.attackCd <= 0) {
         this.attackCd = 0.9;
@@ -142,7 +144,7 @@ export class Zombie {
     this.headG.rotation.z = s * 0.1;
     this.headG.rotation.x = 0.15 + Math.sin(this.walkT * 0.5) * 0.06;
     this.jaw.position.y = -0.01 - Math.abs(c) * 0.045;
-    if (!this.isClimbingWindow) this.root.position.y = Math.abs(s) * 0.05;
+    if (!this.isClimbingWindow) this.root.position.y = this.groundY + Math.abs(s) * 0.05;
     return true;
   }
 }

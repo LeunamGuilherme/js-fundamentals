@@ -1184,9 +1184,39 @@ export class ZombiesMapManager {
       z.hasEnteredArena = true;
     }
 
-    // 2. Persegue o jogador
-    const dir = new THREE.Vector3().subVectors(playerPos, pos);
-    dir.y = 0;
+    const inHouse = (x, zz) => x >= -21.1 && x <= -6.9 && zz >= 11.9 && zz <= 31.1;
+    const floorY = this.getFloorHeight(pos);
+    const playerFloorY = this.getFloorHeight(playerPos);
+    const onStairs = pos.z >= 27.3 && pos.z <= 30.9 && pos.x >= -21.0 && pos.x <= -10.5;
+
+    // Zumbi na rua com jogador dentro da casa: vai até a janela da casa mais próxima e invade
+    if (!inHouse(pos.x, pos.z) && inHouse(playerPos.x, playerPos.z)) {
+      let best = null, bd = Infinity;
+      for (const w of this.windows) {
+        if (!w.id.startsWith('win_casa')) continue;
+        const d = (pos.x - w.position.x) ** 2 + (pos.z - w.position.z) ** 2;
+        if (d < bd) { bd = d; best = w; }
+      }
+      if (best) { z.spawnWindow = best; z.hasEnteredArena = false; return; }
+    }
+
+    // 2. Persegue o jogador (com waypoints de escada quando os andares diferem)
+    let tx = playerPos.x, tz = playerPos.z;
+    if (inHouse(pos.x, pos.z) && Math.abs(playerFloorY - floorY) > 1.0) {
+      if (playerFloorY > floorY) { // subir: entrada da rampa -> topo
+        if (onStairs || floorY > 3.2) { tx = -18.5; tz = 29.1; }
+        else { tx = -11.2; tz = 29.1; }
+      } else { // descer: patamar -> base da rampa
+        if (onStairs) { tx = -10.5; tz = 29.1; }
+        else { tx = -18.5; tz = 29.1; }
+      }
+    } else if (inHouse(pos.x, pos.z) && !inHouse(playerPos.x, playerPos.z)) {
+      // jogador fora da casa: sai pela porta da frente se estiver aberta
+      const frontDoor = this.doors.find((d) => d.id === 'spawn_front_door');
+      if (frontDoor && frontDoor.isOpen) { tx = -6.2; tz = 21.2; }
+    }
+
+    const dir = new THREE.Vector3(tx - pos.x, 0, tz - pos.z);
     const dist = dir.length();
     if (dist > 0.85) {
       dir.normalize();
@@ -1194,6 +1224,7 @@ export class ZombiesMapManager {
       z.root.rotation.y = Math.atan2(dir.x, dir.z);
     }
     this.resolveCollisions(pos, 0.38, true);
+    z.groundY = this.getFloorHeight(pos);
   }
 
   update(dt) {

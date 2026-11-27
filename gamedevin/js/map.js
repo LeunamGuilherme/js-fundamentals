@@ -312,10 +312,13 @@ export class ZombiesMapManager {
     if (pos.x >= -21.1 && pos.x <= -6.9 && pos.z >= 11.9 && pos.z <= 31.1) {
       if (pos.z >= 27.35 && pos.z <= 30.85 && pos.x >= -18.2 && pos.x <= -10.8) {
         const t = THREE.MathUtils.clamp((-11.0 - pos.x) / 6.4, 0, 1);
-        return t * 3.40;
+        const rampY = t * 3.40;
+        // embaixo da escada é térreo (cozinha/porão), em cima é rampa
+        return pos.y >= rampY - 0.5 ? rampY : 0.0;
       }
       if (pos.z >= 27.35 && pos.z <= 30.85 && pos.x < -17.8) {
-        return 3.40;
+        // embaixo do patamar é térreo, em cima é o 2º andar
+        return pos.y >= 2.5 ? 3.40 : 0.0;
       }
       if (pos.y >= 2.75) {
         return 3.40;
@@ -1203,8 +1206,8 @@ export class ZombiesMapManager {
     // 2. Persegue o jogador (com waypoints de escada quando os andares diferem)
     let tx = playerPos.x, tz = playerPos.z;
     if (inHouse(pos.x, pos.z) && Math.abs(playerFloorY - floorY) > 1.0) {
-      if (playerFloorY > floorY) { // subir: entrada da rampa -> topo
-        if (onStairs || floorY > 3.2) { tx = -18.5; tz = 29.1; }
+      if (playerFloorY > floorY) { // subir: base da rampa -> topo
+        if (floorY > 0.4 || (onStairs && pos.x > -11.6)) { tx = -18.5; tz = 29.1; }
         else { tx = -11.2; tz = 29.1; }
       } else { // descer: patamar -> base da rampa
         if (onStairs) { tx = -10.5; tz = 29.1; }

@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { hud } from './js/hud.js';
 import { createViewModel } from './js/viewmodel.js';
 import { Zombie } from './js/zombie.js';
-import { makePerkMachine, makeMysteryBox } from './js/machines.js';
-import { PERKS, applyPerk } from './js/perks.js';
+import { makeMysteryBox } from './js/machines.js';
+import { applyPerk } from './js/perks.js';
 import { PackAPunchSystem } from './js/pap.js';
 import { ZombiesMapManager } from './js/map.js';
 import { playAK47Shot } from './js/ak47.js';
@@ -31,20 +31,8 @@ scene.add(sun);
 const map = new ZombiesMapManager(scene);
 const obstacles = []; // AABBs extras {min:Vector3,max:Vector3} — mobília fora do manager
 
-// postes decorativos (emissivos — sem luz real, economiza fps)
-for (const [x, z, c] of [[-16, -16, 0xffd090], [16, 16, 0x90c0ff], [-16, 16, 0xff9090], [16, -16, 0x90ffb0], [0, 0, 0xffe0b0]]) {
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 4.6, 8),
-    new THREE.MeshStandardMaterial({ color: 0x444444 }));
-  pole.position.set(x, 2.3, z);
-  scene.add(pole);
-  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8),
-    new THREE.MeshBasicMaterial({ color: c }));
-  bulb.position.set(x, 4.4, z);
-  scene.add(bulb);
-}
-
 // ---------- compras ----------
-// caixa misteriosa na âncora do pátio central (COURTYARD)
+// caixa misteriosa na âncora da calçada oeste
 const mbox = makeMysteryBox(scene, {
   pos: [map.anchors.mysteryBox.x, 0, map.anchors.mysteryBox.z], price: 950,
   items: [
@@ -56,19 +44,13 @@ const mbox = makeMysteryBox(scene, {
     { id: 'pistol', name: 'GLOCK 19X' },
   ],
 });
-obstacles.push({ min: new THREE.Vector3(13.1, 0, -2.5), max: new THREE.Vector3(14.9, 0.95, -1.5) });
-const perkMachines = [
-  makePerkMachine(scene, { pos: [21.4, 1.15, -7], rotY: -Math.PI / 2, id: 'jugg', ...PERKS.jugg }),
-  makePerkMachine(scene, { pos: [21.4, 1.15, 3], rotY: -Math.PI / 2, id: 'cola', ...PERKS.cola }),
-  makePerkMachine(scene, { pos: [-21.4, 1.15, 0], rotY: Math.PI / 2, id: 'tap', ...PERKS.tap }),
-];
+obstacles.push({ min: new THREE.Vector3(-6.7, 0, -16.55), max: new THREE.Vector3(-4.9, 0.95, -15.45) });
+const perkMachines = []; // perks entram com os lotes nas próximas etapas
 
-// Pack-a-Punch: plataforma elevada na câmara PAP_ROOM
+// Pack-a-Punch: STANDBY — sistema carregado, máquina fora da cena (âncora 0,-50,0)
 const papSys = new PackAPunchSystem();
 const papMachine = papSys.createMachine();
 papMachine.position.copy(map.anchors.packAPunch);
-scene.add(papMachine);
-obstacles.push({ min: new THREE.Vector3(-1.2, 0, -19.2), max: new THREE.Vector3(1.2, 2.4, -16.8) });
 
 // ---------- jogador ----------
 const player = {
@@ -262,7 +244,7 @@ addEventListener('mousemove', e => {
 const startEl = document.getElementById('start');
 if (location.search.includes('vm')) startEl.style.display = 'none';
 // debug: ?papnear teleporta pra frente da máquina; ?papup=N aplica N tiers na arma atual
-if (location.search.includes('papnear')) { map.unlockedZones.add('PAP_ROOM'); player.pos.set(0, 0, -15.2); player.yaw = 0; player.points = 50000; }
+if (location.search.includes('papnear')) { player.pos.set(0, 0, -13.5); player.yaw = 0; player.points = 50000; }
 window.__dbg = () => ({ pos: player.pos.toArray(), cam: camera.position.toArray(), hp: player.hp });
 window.__hurt = (n = 20) => { player.hp -= n; regenWait = 4; regenTick = 0; hud.hp(player.hp, player.maxHp); };
 let pendingPap = parseInt((location.search.match(/papup=(\d)/) || [])[1] || '0', 10);
@@ -473,8 +455,10 @@ let fpsAcc = 0, fpsN = 0, fpsT = 0;
 
 function collide() {
   const r = player.radius;
-  player.pos.x = Math.max(-21.4, Math.min(21.4, player.pos.x));
-  player.pos.z = Math.max(-21.4, Math.min(21.4, player.pos.z));
+  // limites da Rua Principal: X ±7 (fachadas), Z -41.2 (fim do beco) a +31.8 (muro sul)
+  player.pos.x = Math.max(-7.0, Math.min(7.0, player.pos.x));
+  if (player.pos.z < -31.8) player.pos.x = Math.max(-2.55, Math.min(2.55, player.pos.x)); // corredor do beco
+  player.pos.z = Math.max(-41.2, Math.min(31.8, player.pos.z));
   map.resolveCollisions(player.pos, r);
   for (const o of obstacles) {
     const nx = Math.max(o.min.x, Math.min(o.max.x, player.pos.x));
@@ -575,11 +559,7 @@ function loop() {
     }
     if (!promptText) for (const pm of perkMachines)
       promptText = promptText || pm.prompt(player.pos, player.perks.has(pm.id));
-    if (!promptText && papMachine.position.distanceTo(player.pos) < 3.0) {
-      const w = weapons[current];
-      const t = papSys.tiers[(w.papLevel || 0) + 1];
-      promptText = t ? `[F] ${t.name} — ${t.cost} pts` : 'PACK-A-PUNCH — NÍVEL MÁX';
-    }
+    // Pack-a-Punch: STANDBY — sem prompt até a máquina entrar na cena
     hud.prompt(promptText);
 
     // câmera

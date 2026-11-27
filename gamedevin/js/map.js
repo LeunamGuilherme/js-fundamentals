@@ -1,951 +1,594 @@
 import * as THREE from 'three';
 
-/**
- * Textura procedural de concreto industrial (128x128)
- */
-function createConcreteTexture() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 128;
-  canvas.height = 128;
-  const ctx = canvas.getContext('2d');
-
-  ctx.fillStyle = '#3a3d40';
-  ctx.fillRect(0, 0, 128, 128);
-
-  for (let i = 0; i < 450; i++) {
-    const x = (i * 73) % 128;
-    const y = (i * 41) % 128;
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(20, 22, 24, 0.22)' : 'rgba(95, 100, 105, 0.16)';
-    ctx.fillRect(x, y, 3, 3);
+// AudioContext compartilhado (criar um por som trava a aba)
+let _mapCtx = null;
+function mapAudio() {
+  if (!_mapCtx) {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    _mapCtx = new AudioCtx();
   }
+  if (_mapCtx.state === 'suspended') _mapCtx.resume();
+  return _mapCtx;
+}
 
-  ctx.strokeStyle = 'rgba(18, 20, 22, 0.55)';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(1, 1, 126, 126);
+function playWoodTear() {
+  const ctx = mapAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const len = Math.floor(ctx.sampleRate * 0.09);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.3));
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  const f = ctx.createBiquadFilter();
+  f.type = 'bandpass';
+  f.frequency.value = 300 + Math.random() * 300;
+  f.Q.value = 0.8;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.4, now);
+  g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+  src.connect(f); f.connect(g); g.connect(ctx.destination);
+  src.start(now);
+}
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  return tex;
+function playHammer() {
+  const ctx = mapAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const g = ctx.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(520, now);
+  osc.frequency.exponentialRampToValueAtTime(120, now + 0.05);
+  g.gain.setValueAtTime(0.2, now);
+  g.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+  osc.connect(g); g.connect(ctx.destination);
+  osc.start(now); osc.stop(now + 0.07);
 }
 
 /**
- * Textura de madeira rústica com pregos para as tábuas das barricadas
+ * Textura procedural de asfalto urbano com faixa dupla amarela e desgaste
  */
-function createWoodPlankTexture() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 128;
-  canvas.height = 32;
-  const ctx = canvas.getContext('2d');
-
-  ctx.fillStyle = '#6e4726';
-  ctx.fillRect(0, 0, 128, 32);
-
-  ctx.fillStyle = 'rgba(42, 24, 10, 0.35)';
-  for (let y = 3; y < 32; y += 5) {
-    ctx.fillRect(0, y, 128, 1.5);
-  }
-  ctx.fillStyle = 'rgba(150, 102, 58, 0.25)';
-  for (let y = 5; y < 32; y += 7) {
-    ctx.fillRect(0, y, 128, 1);
-  }
-
-  ctx.fillStyle = '#222426';
-  [10, 118].forEach((nx) => {
-    [8, 24].forEach((ny) => {
-      ctx.beginPath();
-      ctx.arc(nx, ny, 2.2, 0, Math.PI * 2);
-      ctx.fill();
-    });
-  });
-
-  return new THREE.CanvasTexture(canvas);
-}
-
-/**
- * Textura de listras de alerta (amarelo/preto) para portões compráveis
- */
-function createHazardDoorTexture() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 128;
-  canvas.height = 64;
-  const ctx = canvas.getContext('2d');
-
-  ctx.fillStyle = '#c49018';
-  ctx.fillRect(0, 0, 128, 64);
-
-  ctx.fillStyle = '#18191b';
-  for (let x = -64; x < 192; x += 24) {
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x + 12, 0);
-    ctx.lineTo(x - 16, 64);
-    ctx.lineTo(x - 28, 64);
-    ctx.closePath();
-    ctx.fill();
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(3, 1);
-  return tex;
-}
-
-/**
- * Placa de giz luminosa para Wall Buys
- */
-function createWallBuyTexture(weaponName, cost) {
+function createAsphaltTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
-  canvas.height = 128;
+  canvas.height = 256;
   const ctx = canvas.getContext('2d');
 
-  ctx.clearRect(0, 0, 256, 128);
+  ctx.fillStyle = '#25282e';
+  ctx.fillRect(0, 0, 256, 256);
 
-  ctx.strokeStyle = 'rgba(190, 245, 255, 0.85)';
-  ctx.lineWidth = 3;
-  ctx.setLineDash([8, 4]);
-  ctx.strokeRect(10, 14, 236, 100);
-  ctx.setLineDash([]);
+  // Granulação do asfalto
+  for (let i = 0; i < 2400; i++) {
+    const x = (i * 73) % 256;
+    const y = (i * 41) % 256;
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(14, 16, 20, 0.28)' : 'rgba(72, 78, 88, 0.22)';
+    ctx.fillRect(x, y, 2, 2);
+  }
 
-  ctx.fillStyle = 'rgba(220, 250, 255, 0.9)';
-  ctx.fillRect(48, 46, 150, 12);
-  ctx.fillRect(75, 58, 16, 24);
-  ctx.fillRect(118, 58, 14, 28);
+  // Sarjetas laterais
+  ctx.fillStyle = '#1b1d22';
+  ctx.fillRect(0, 0, 12, 256);
+  ctx.fillRect(244, 0, 12, 256);
 
-  ctx.font = 'bold 20px monospace';
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#ffffff';
-  ctx.fillText(`${weaponName} - ${cost}`, 128, 104);
+  // Faixa central tracejada amarela
+  ctx.fillStyle = '#c89d28';
+  ctx.fillRect(125, 18, 6, 86);
+  ctx.fillRect(125, 146, 6, 86);
 
   return new THREE.CanvasTexture(canvas);
 }
 
 /**
- * GERENCIADOR COMPLETO DO MAPA ZOMBIES:
- * - Portões iniciais acessíveis (500 / 750 pts) sem barreiras invisíveis
- * - Janelas com 6 tábuas de barricada destrutíveis e reconstruíveis
- * - Colisão rígida para jogador e zumbis + navegação por zonas
+ * Textura procedural de calçada de concreto em placas
  */
+function createSidewalkTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#565b63';
+  ctx.fillRect(0, 0, 128, 128);
+
+  ctx.strokeStyle = '#3b3f45';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(1, 1, 126, 62);
+  ctx.strokeRect(1, 65, 126, 62);
+
+  for (let i = 0; i < 450; i++) {
+    const x = (i * 59) % 128;
+    const y = (i * 31) % 128;
+    ctx.fillStyle = 'rgba(30, 32, 36, 0.16)';
+    ctx.fillRect(x, y, 2, 2);
+  }
+
+  return new THREE.CanvasTexture(canvas);
+}
+
+/**
+ * Textura de fachada provisória dos lotes com placa identificando cada construção
+ */
+function createLotSignTexture(title, subtitle) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 160;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#181b20';
+  ctx.fillRect(0, 0, 512, 160);
+  ctx.strokeStyle = '#c89d28';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(8, 8, 496, 144);
+
+  ctx.fillStyle = '#f2f4f8';
+  ctx.font = 'bold 42px Segoe UI, Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(title, 256, 74);
+
+  ctx.fillStyle = '#9aa4b2';
+  ctx.font = '600 22px monospace';
+  ctx.fillText(subtitle, 256, 122);
+
+  return new THREE.CanvasTexture(canvas);
+}
+
 export class ZombiesMapManager {
   constructor(scene) {
     this.scene = scene;
-    this.mapGroup = new THREE.Group();
-    this.mapGroup.name = 'ZombiesArena';
-    this.scene.add(this.mapGroup);
+    this.group = new THREE.Group();
+    this.group.name = 'RuaPrincipal_Map';
+    scene.add(this.group);
 
-    this.unitBox = new THREE.BoxGeometry(1, 1, 1);
-
-    const concreteTex = createConcreteTexture();
-    const floorTex = concreteTex.clone();
-    floorTex.needsUpdate = true;
-    floorTex.repeat.set(18, 18);
-
-    this.materials = {
-      floor: new THREE.MeshStandardMaterial({
-        map: floorTex,
-        color: 0x6b7075,
-        roughness: 0.85,
-      }),
-      wall: new THREE.MeshStandardMaterial({
-        map: concreteTex,
-        color: 0x8d9399,
-        roughness: 0.78,
-      }),
-      darkAlcove: new THREE.MeshStandardMaterial({
-        color: 0x16181b,
-        roughness: 0.95,
-      }),
-      trim: new THREE.MeshStandardMaterial({
-        color: 0x222529,
-        roughness: 0.5,
-        metalness: 0.35,
-      }),
-      crate: new THREE.MeshStandardMaterial({
-        color: 0x5c432c,
-        roughness: 0.85,
-      }),
-      plank: new THREE.MeshStandardMaterial({
-        map: createWoodPlankTexture(),
-        roughness: 0.82,
-      }),
-      doorBarrier: new THREE.MeshStandardMaterial({
-        map: createHazardDoorTexture(),
-        roughness: 0.45,
-        metalness: 0.25,
-      }),
-      doorBars: new THREE.MeshStandardMaterial({
-        color: 0x1b1d20,
-        roughness: 0.35,
-        metalness: 0.45,
-      }),
-    };
-
-    this.colliders = [];
+    this.unlockedZones = new Set(['RUA_PRINCIPAL']);
+    this.colliders = []; // { min: Vector3, max: Vector3, tag?: 'win' }
     this.doors = [];
     this.windows = [];
     this.wallBuys = [];
-    this.spawnPoints = [];
-    this.unlockedZones = new Set(['START']);
-    this.lastRepairTime = 0;
+    this.powerOn = false;
 
-    // Pontos de passagem entre zonas para guiar os zumbis pelos portões abertos (sem bater na parede)
-    this.zoneCenters = {
-      START: new THREE.Vector3(0, 0, 14),
-      WEST: new THREE.Vector3(-14, 0, 4),
-      COURTYARD: new THREE.Vector3(8, 0, -1),
-      PAP_ROOM: new THREE.Vector3(0, 0, -16),
-    };
-
-    this.zonePortals = {
-      'START->WEST': { doorId: 'door_west', point: new THREE.Vector3(-8, 0, 13.25) },
-      'WEST->START': { doorId: 'door_west', point: new THREE.Vector3(-8, 0, 13.25) },
-      'START->COURTYARD': { doorId: 'door_courtyard', point: new THREE.Vector3(0, 0, 8) },
-      'COURTYARD->START': { doorId: 'door_courtyard', point: new THREE.Vector3(0, 0, 8) },
-      'WEST->PAP_ROOM': { doorId: 'door_pap_west', point: new THREE.Vector3(-13.25, 0, -10) },
-      'PAP_ROOM->WEST': { doorId: 'door_pap_west', point: new THREE.Vector3(-13.25, 0, -10) },
-      'COURTYARD->PAP_ROOM': { doorId: 'door_pap_east', point: new THREE.Vector3(8.25, 0, -10) },
-      'PAP_ROOM->COURTYARD': { doorId: 'door_pap_east', point: new THREE.Vector3(8.25, 0, -10) },
-    };
-
+    // Âncoras oficiais do mapa (Pack-a-Punch mantido em standby fora da cena)
     this.anchors = {
-      playerSpawn: new THREE.Vector3(0, 1.7, 15.5),
-      mysteryBox: new THREE.Vector3(14, 0, -2),
-      packAPunch: new THREE.Vector3(0, 0.3, -18),
+      playerSpawn: new THREE.Vector3(0, 0, 26),
+      mysteryBox: new THREE.Vector3(-5.8, 0, -16),
+      packAPunch: new THREE.Vector3(0, -50, 0), // STANDBY
     };
 
-    this._buildArena();
+    // Reserva geométrica dos lotes do croqui para as próximas etapas
+    this.lots = {
+      // Lado Esquerdo (Oeste: X = -24 até -7)
+      casaSpawn: { label: 'CASA SPAWN', side: 'W', xMin: -24, xMax: -7, zMin: 11, zMax: 32, doorZ: 22 },
+      casa2:     { label: 'CASA 2',     side: 'W', xMin: -24, xMax: -7, zMin: -11, zMax: 11, doorZ: 0 },
+      casa1:     { label: 'CASA 1',     side: 'W', xMin: -24, xMax: -7, zMin: -32, zMax: -11, doorZ: -22 },
+      // Lado Direito (Leste: X = +7 até +24)
+      casa3:     { label: 'CASA 3',     side: 'E', xMin: 7, xMax: 24, zMin: 11, zMax: 32, doorZ: 22 },
+      delegacia: { label: 'DELEGACIA',  side: 'E', xMin: 7, xMax: 24, zMin: -11, zMax: 11, doorZ: 0 },
+      farmacia:  { label: 'FARMÁCIA',   side: 'E', xMin: 7, xMax: 24, zMin: -32, zMax: -11, doorZ: -22 },
+    };
+
+    this._buildMainStreet();
+    this._buildLotPerimeters();
+    this._buildStreetProps();
+    this._buildStreetWindows();
+    this._buildWallBuys();
   }
 
-  /**
-   * Adiciona bloco ao mapa. Só cria colisão no chão se o bloco estiver na altura do corpo (minY < 2.2)
-   */
-  _addBlock(x, y, z, w, h, d, material, hasCollision = true, colliderId = null) {
-    const mesh = new THREE.Mesh(this.unitBox, material);
-    mesh.position.set(x, y, z);
-    mesh.scale.set(w, h, d);
-    this.mapGroup.add(mesh);
-
-    const minY = y - h * 0.5;
-    if (hasCollision && minY < 2.2) {
-      this.colliders.push({
-        id: colliderId,
-        minX: x - w * 0.5,
-        maxX: x + w * 0.5,
-        minZ: z - d * 0.5,
-        maxZ: z + d * 0.5,
-      });
-    }
-    return mesh;
+  _addCollider(xMin, zMin, xMax, zMax, yMax = 4.0, tag = null) {
+    this.colliders.push({
+      min: new THREE.Vector3(Math.min(xMin, xMax), 0, Math.min(zMin, zMax)),
+      max: new THREE.Vector3(Math.max(xMin, xMax), yMax, Math.max(zMin, zMax)),
+      tag,
+    });
   }
 
-  /**
-   * Constrói uma janela com 6 tábuas de barricada e corredor escuro externo de spawn
-   * orientation: 'NORTH' (parede sul Z+), 'SOUTH' (parede norte Z-), 'EAST' (parede oeste X-), 'WEST' (parede leste X+)
-   */
-  _addBarricadedWindow({ id, zone, x, z, orientation }) {
-    const winGroup = new THREE.Group();
-    winGroup.position.set(x, 0, z);
-    this.mapGroup.add(winGroup);
-
-    const isXWall = orientation === 'EAST' || orientation === 'WEST'; // Parede corre ao longo de Z
-    const outDir = new THREE.Vector3(
-      orientation === 'EAST' ? -1 : orientation === 'WEST' ? 1 : 0,
-      0,
-      orientation === 'NORTH' ? 1 : orientation === 'SOUTH' ? -1 : 0
+  _buildMainStreet() {
+    // 0. Chão base escuro sob todos os lotes (evita void até as próximas etapas)
+    const base = new THREE.Mesh(
+      new THREE.PlaneGeometry(56, 82),
+      new THREE.MeshStandardMaterial({ color: 0x14161b, roughness: 0.95 })
     );
+    base.rotation.x = -Math.PI / 2;
+    base.position.set(0, -0.02, -5);
+    this.group.add(base);
 
-    const winWidth = 2.2;
-    const sillHeight = 1.05;
-    const topHeight = 2.65;
-    const wallH = 4.2;
+    // 1. Asfalto da Rua Principal (X: -5 a +5, Z: -32 a +32)
+    const roadTex = createAsphaltTexture();
+    roadTex.wrapS = THREE.RepeatWrapping;
+    roadTex.wrapT = THREE.RepeatWrapping;
+    roadTex.repeat.set(1, 8);
 
-    // 1. Parapeito inferior sólido e verga superior (sem colisão aérea!)
-    if (isXWall) {
-      this._addBlock(x, sillHeight * 0.5, z, 0.9, sillHeight, winWidth, this.materials.wall, true, `${id}_sill`);
-      this._addBlock(x, (wallH + topHeight) * 0.5, z, 0.9, wallH - topHeight, winWidth, this.materials.wall, false);
-    } else {
-      this._addBlock(x, sillHeight * 0.5, z, winWidth, sillHeight, 0.9, this.materials.wall, true, `${id}_sill`);
-      this._addBlock(x, (wallH + topHeight) * 0.5, z, winWidth, wallH - topHeight, 0.9, this.materials.wall, false);
-    }
+    const roadMat = new THREE.MeshStandardMaterial({
+      map: roadTex,
+      roughness: 0.88,
+      metalness: 0.05,
+    });
 
-    // 2. Moldura metálica da janela
-    const frameL = new THREE.Mesh(this.unitBox, this.materials.trim);
-    const frameR = new THREE.Mesh(this.unitBox, this.materials.trim);
-    const frameSill = new THREE.Mesh(this.unitBox, this.materials.trim);
-    if (isXWall) {
-      frameL.scale.set(0.96, topHeight - sillHeight, 0.12);
-      frameL.position.set(0, (topHeight + sillHeight) * 0.5, -winWidth * 0.5 + 0.06);
-      frameR.scale.set(0.96, topHeight - sillHeight, 0.12);
-      frameR.position.set(0, (topHeight + sillHeight) * 0.5, winWidth * 0.5 - 0.06);
-      frameSill.scale.set(1.02, 0.10, winWidth);
-      frameSill.position.set(0, sillHeight, 0);
-    } else {
-      frameL.scale.set(0.12, topHeight - sillHeight, 0.96);
-      frameL.position.set(-winWidth * 0.5 + 0.06, (topHeight + sillHeight) * 0.5, 0);
-      frameR.scale.set(0.12, topHeight - sillHeight, 0.96);
-      frameR.position.set(winWidth * 0.5 - 0.06, (topHeight + sillHeight) * 0.5, 0);
-      frameSill.scale.set(winWidth, 0.10, 1.02);
-      frameSill.position.set(0, sillHeight, 0);
-    }
-    winGroup.add(frameL, frameR, frameSill);
+    const mainRoad = new THREE.Mesh(new THREE.PlaneGeometry(10, 64), roadMat);
+    mainRoad.rotation.x = -Math.PI / 2;
+    mainRoad.position.set(0, 0, 0);
+    this.group.add(mainRoad);
 
-    // 3. Câmara externa escura atrás da janela (onde o zumbi nasce e caminha até a grade)
-    const alcoveDepth = 3.2;
-    const cx = x + outDir.x * (0.45 + alcoveDepth * 0.5);
-    const cz = z + outDir.z * (0.45 + alcoveDepth * 0.5);
+    // 2. Gargalo/Beco Norte no topo da rua (X: -2.6 a +2.6, Z: -42 a -32)
+    const northAlleyTex = createAsphaltTexture();
+    northAlleyTex.wrapS = THREE.RepeatWrapping;
+    northAlleyTex.wrapT = THREE.RepeatWrapping;
+    northAlleyTex.repeat.set(1, 2);
 
-    if (isXWall) {
-      this._addBlock(x + outDir.x * (0.45 + alcoveDepth), wallH * 0.5, z, 0.6, wallH, winWidth + 1.2, this.materials.darkAlcove, true);
-      this._addBlock(cx, wallH * 0.5, z - (winWidth * 0.5 + 0.3), alcoveDepth, wallH, 0.6, this.materials.darkAlcove, true);
-      this._addBlock(cx, wallH * 0.5, z + (winWidth * 0.5 + 0.3), alcoveDepth, wallH, 0.6, this.materials.darkAlcove, true);
-      this._addBlock(cx, -0.1, z, alcoveDepth, 0.2, winWidth + 1.2, this.materials.darkAlcove, false);
-      this._addBlock(cx, wallH - 0.1, z, alcoveDepth, 0.2, winWidth + 1.2, this.materials.darkAlcove, false);
-    } else {
-      this._addBlock(x, wallH * 0.5, z + outDir.z * (0.45 + alcoveDepth), winWidth + 1.2, wallH, 0.6, this.materials.darkAlcove, true);
-      this._addBlock(x - (winWidth * 0.5 + 0.3), wallH * 0.5, cz, 0.6, wallH, alcoveDepth, this.materials.darkAlcove, true);
-      this._addBlock(x + (winWidth * 0.5 + 0.3), wallH * 0.5, cz, 0.6, wallH, alcoveDepth, this.materials.darkAlcove, true);
-      this._addBlock(x, -0.1, cz, winWidth + 1.2, 0.2, alcoveDepth, this.materials.darkAlcove, false);
-      this._addBlock(x, wallH - 0.1, cz, winWidth + 1.2, 0.2, alcoveDepth, this.materials.darkAlcove, false);
-    }
+    const northAlley = new THREE.Mesh(
+      new THREE.PlaneGeometry(5.2, 10),
+      new THREE.MeshStandardMaterial({ map: northAlleyTex, roughness: 0.9 })
+    );
+    northAlley.rotation.x = -Math.PI / 2;
+    northAlley.position.set(0, 0, -37);
+    this.group.add(northAlley);
 
-    // 4. 6 Tábuas de Barricada de Madeira (estilo Nacht der Untoten / Kino)
-    const planks = [];
-    const plankConfigs = [
-      { y: 1.22, tilt: 0.04, sideOffset: -0.12 },
-      { y: 1.46, tilt: -0.06, sideOffset: 0.12 },
-      { y: 1.70, tilt: 0.03, sideOffset: -0.10 },
-      { y: 1.94, tilt: -0.05, sideOffset: 0.10 },
-      { y: 2.18, tilt: 0.08, sideOffset: -0.14 },
-      { y: 2.42, tilt: -0.04, sideOffset: 0.14 },
+    // 3. Calçadas Oeste e Leste (X: -7 a -5 e +5 a +7, Z: -32 a +32)
+    const walkTex = createSidewalkTexture();
+    walkTex.wrapS = THREE.RepeatWrapping;
+    walkTex.wrapT = THREE.RepeatWrapping;
+    walkTex.repeat.set(1, 32);
+
+    const walkMat = new THREE.MeshStandardMaterial({
+      map: walkTex,
+      roughness: 0.82,
+      metalness: 0.04,
+    });
+
+    [-6, 6].forEach((sx) => {
+      const sidewalk = new THREE.Mesh(new THREE.BoxGeometry(2, 0.08, 64), walkMat);
+      sidewalk.position.set(sx, 0.04, 0);
+      this.group.add(sidewalk);
+
+      // Meio-fio (guia de concreto)
+      const curbX = sx < 0 ? -5.05 : 5.05;
+      const curb = new THREE.Mesh(
+        new THREE.BoxGeometry(0.14, 0.11, 64),
+        new THREE.MeshStandardMaterial({ color: 0x767c85, roughness: 0.8 })
+      );
+      curb.position.set(curbX, 0.055, 0);
+      this.group.add(curb);
+    });
+
+    // 4. Faixas de pedestres (Sul Z = 29, Centro Z = 0, Norte Z = -29)
+    const stripeMat = new THREE.MeshBasicMaterial({ color: 0xd8dde6 });
+    [-29, 0, 29].forEach((cz) => {
+      for (let x = -4.0; x <= 4.0; x += 1.33) {
+        const stripe = new THREE.Mesh(new THREE.PlaneGeometry(0.65, 2.2), stripeMat);
+        stripe.rotation.x = -Math.PI / 2;
+        stripe.position.set(x, 0.01, cz);
+        this.group.add(stripe);
+      }
+    });
+  }
+
+  /**
+   * Fecha provisoriamente as testadas dos 6 lotes ao longo de X = -7 e X = +7
+   * com placas identificando onde cada construção vai entrar nas próximas etapas
+   */
+  _buildLotPerimeters() {
+    const facadeMat = new THREE.MeshStandardMaterial({
+      color: 0x2f353f,
+      roughness: 0.85,
+      metalness: 0.08,
+    });
+
+    const trimMat = new THREE.MeshStandardMaterial({
+      color: 0x1c2026,
+      roughness: 0.7,
+    });
+
+    // Paredes laterais em X = -7.2 e X = +7.2, segmentadas com vãos nas janelas
+    // (zumbis entram pelas janelas: precisam de abertura física no muro)
+    // Vãos: Oeste em z=-11; Leste em z=+11 e z=-11 (largura 2.6 cada)
+    const wallSegments = {
+      W: [[-32, -12.3], [-9.7, 32]],
+      E: [[-32, -12.3], [-9.7, 9.7], [12.3, 32]],
+    };
+    const wallGaps = { W: [-11], E: [-11, 11] };
+
+    [['W', -7.2], ['E', 7.2]].forEach(([side, wx]) => {
+      wallSegments[side].forEach(([z0, z1]) => {
+        const len = z1 - z0;
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 4.4, len), facadeMat);
+        wall.position.set(wx, 2.2, (z0 + z1) / 2);
+        this.group.add(wall);
+        this._addCollider(wx - 0.25, z0, wx + 0.25, z1, 4.4);
+      });
+
+      // Verge (lintel) sobre cada vão de janela — fecha o vão acima de y=2.8
+      wallGaps[side].forEach((gz) => {
+        const lintel = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.6, 2.6), facadeMat);
+        lintel.position.set(wx, 3.6, gz);
+        this.group.add(lintel);
+      });
+    });
+
+    // Placas e marcos de porta provisórios para cada lote do croqui
+    Object.values(this.lots).forEach((lot) => {
+      const isWest = lot.side === 'W';
+      const wallX = isWest ? -6.98 : 6.98;
+      const rotY = isWest ? Math.PI / 2 : -Math.PI / 2;
+
+      // Placa identificando o lote
+      const signMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.4, 1.05),
+        new THREE.MeshBasicMaterial({
+          map: createLotSignTexture(lot.label, 'EM CONSTRUÇÃO'),
+        })
+      );
+      signMesh.position.set(wallX, 2.85, lot.doorZ);
+      signMesh.rotation.y = rotY;
+      this.group.add(signMesh);
+
+      // Marco de entrada fechada (onde abriremos a passagem de cada prédio)
+      const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.3, 1.6), trimMat);
+      doorFrame.position.set(wallX, 1.15, lot.doorZ);
+      doorFrame.rotation.y = rotY;
+      this.group.add(doorFrame);
+    });
+
+    // Fechamento Norte (paredes laterais do beco superior Z: -42 a -32)
+    const northWallLeft = new THREE.Mesh(new THREE.BoxGeometry(4.8, 4.4, 0.4), facadeMat);
+    northWallLeft.position.set(-5.0, 2.2, -32.2);
+    this.group.add(northWallLeft);
+    this._addCollider(-7.4, -32.4, -2.6, -32.0, 4.4);
+
+    const northWallRight = new THREE.Mesh(new THREE.BoxGeometry(4.8, 4.4, 0.4), facadeMat);
+    northWallRight.position.set(5.0, 2.2, -32.2);
+    this.group.add(northWallRight);
+    this._addCollider(2.6, -32.4, 7.4, -32.0, 4.4);
+
+    // Corredor do beco norte (X = -2.8 e X = +2.8, Z: -42 a -32)
+    [-2.8, 2.8].forEach((ax) => {
+      const alleyWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 4.4, 10), facadeMat);
+      alleyWall.position.set(ax, 2.2, -37);
+      this.group.add(alleyWall);
+      this._addCollider(ax - 0.25, -42, ax + 0.25, -32, 4.4);
+    });
+
+    // Fechamento Sul (atrás do spawn inicial em Z = +32.2)
+    const southWall = new THREE.Mesh(new THREE.BoxGeometry(14.8, 4.4, 0.4), facadeMat);
+    southWall.position.set(0, 2.2, 32.2);
+    this.group.add(southWall);
+    this._addCollider(-7.4, 32.0, 7.4, 32.4, 4.4);
+  }
+
+  /**
+   * Postes de iluminação urbana nas calçadas (sem bloquear o centro da rua)
+   */
+  _buildStreetProps() {
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x262a30, roughness: 0.5, metalness: 0.4 });
+    const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffd599 });
+
+    const zPositions = [-26, -10, 8, 25];
+    [-5.35, 5.35].forEach((px) => {
+      zPositions.forEach((pz) => {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 4.6, 8), poleMat);
+        pole.position.set(px, 2.3, pz);
+        this.group.add(pole);
+
+        // Braço luminária projetado sobre a rua
+        const armDir = px < 0 ? 1 : -1;
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.06, 0.06), poleMat);
+        arm.position.set(px + armDir * 0.42, 4.55, pz);
+        this.group.add(arm);
+
+        const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 0.16), bulbMat);
+        lamp.position.set(px + armDir * 0.78, 4.48, pz);
+        this.group.add(lamp);
+
+        this._addCollider(px - 0.14, pz - 0.14, px + 0.14, pz + 0.14, 4.6);
+      });
+    });
+  }
+
+  /**
+   * Pontos de spawn de zumbis com barricadas de tábuas na Rua Principal
+   */
+  _buildStreetWindows() {
+    const specs = [
+      // Beco Norte (topo do croqui)
+      { id: 'win_north_alley', pos: new THREE.Vector3(0, 0, -41.5), spawnPos: new THREE.Vector3(0, 0, -43.2), rotY: 0, width: 4.8 },
+      // Beco Oeste (entre Casa 2 e Casa 1)
+      { id: 'win_west_mid', pos: new THREE.Vector3(-6.9, 0, -11), spawnPos: new THREE.Vector3(-8.6, 0, -11), rotY: Math.PI / 2, width: 2.4 },
+      // Beco Leste (entre Delegacia e Casa 3)
+      { id: 'win_east_mid', pos: new THREE.Vector3(6.9, 0, 11), spawnPos: new THREE.Vector3(8.6, 0, 11), rotY: -Math.PI / 2, width: 2.4 },
+      // Barricada entre Delegacia e Farmácia
+      { id: 'win_east_north', pos: new THREE.Vector3(6.9, 0, -11), spawnPos: new THREE.Vector3(8.6, 0, -11), rotY: -Math.PI / 2, width: 2.4 },
     ];
 
-    plankConfigs.forEach((cfg) => {
-      const plank = new THREE.Mesh(this.unitBox, this.materials.plank);
-      if (isXWall) {
-        plank.scale.set(0.06, 0.16, winWidth - 0.08);
-        plank.position.set(cfg.sideOffset, cfg.y, 0);
-        plank.rotation.x = cfg.tilt;
-      } else {
-        plank.scale.set(winWidth - 0.08, 0.16, 0.06);
-        plank.position.set(0, cfg.y, cfg.sideOffset);
-        plank.rotation.z = cfg.tilt;
+    const plankMat = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.85 });
+    const barMat = new THREE.MeshStandardMaterial({ color: 0x1a1d22, metalness: 0.5, roughness: 0.5 });
+
+    specs.forEach((s) => {
+      const winGroup = new THREE.Group();
+      winGroup.position.copy(s.pos);
+      winGroup.rotation.y = s.rotY;
+      this.group.add(winGroup);
+
+      // Grades verticais
+      const count = Math.floor(s.width / 0.45);
+      for (let i = 0; i <= count; i++) {
+        const bx = -s.width * 0.5 + (i / count) * s.width;
+        const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.8, 6), barMat);
+        bar.position.set(bx, 1.4, 0);
+        winGroup.add(bar);
       }
-      winGroup.add(plank);
-      planks.push(plank);
-    });
 
-    const outsidePos = new THREE.Vector3(
-      x + outDir.x * 2.2,
-      0,
-      z + outDir.z * 2.2
-    );
-    const sillPos = new THREE.Vector3(
-      x + outDir.x * 0.75,
-      0,
-      z + outDir.z * 0.75
-    );
-    const insidePos = new THREE.Vector3(
-      x - outDir.x * 1.15,
-      0,
-      z - outDir.z * 1.15
-    );
-
-    const winObj = {
-      id,
-      zone,
-      position: new THREE.Vector3(x, 1.4, z),
-      outsidePos,
-      sillPos,
-      insidePos,
-      planks,
-      plankCount: 6,
-      maxPlanks: 6,
-      breakProgress: 0,
-    };
-
-    this.windows.push(winObj);
-    this.spawnPoints.push({
-      zone,
-      pos: outsidePos.clone(),
-      window: winObj,
-    });
-
-    return winObj;
-  }
-
-  /**
-   * Adiciona portão comprável (sem viga invisível!)
-   */
-  _addBuyableDoor({ id, label, cost, x, z, width, depth, unlocksZone }) {
-    const doorGroup = new THREE.Group();
-    doorGroup.position.set(x, 0, z);
-    this.mapGroup.add(doorGroup);
-
-    const height = 3.2;
-
-    const beamBottom = new THREE.Mesh(this.unitBox, this.materials.doorBarrier);
-    beamBottom.scale.set(width, 0.42, depth);
-    beamBottom.position.y = 1.1;
-    doorGroup.add(beamBottom);
-
-    const beamTop = new THREE.Mesh(this.unitBox, this.materials.doorBarrier);
-    beamTop.scale.set(width, 0.42, depth);
-    beamTop.position.y = 2.2;
-    doorGroup.add(beamTop);
-
-    const isHorizontal = width > depth;
-    const span = isHorizontal ? width : depth;
-    const barCount = Math.max(3, Math.floor(span / 0.55));
-
-    for (let i = 0; i <= barCount; i++) {
-      const offset = -span * 0.5 + (i / barCount) * span;
-      const bar = new THREE.Mesh(this.unitBox, this.materials.doorBars);
-      bar.scale.set(0.08, height, 0.08);
-      if (isHorizontal) {
-        bar.position.set(offset, height * 0.5, 0);
-      } else {
-        bar.position.set(0, height * 0.5, offset);
+      // Tábuas horizontais reconstruíveis
+      const planks = [];
+      for (let p = 0; p < 4; p++) {
+        const plank = new THREE.Mesh(new THREE.BoxGeometry(s.width * 0.96, 0.16, 0.06), plankMat);
+        plank.position.set(0, 0.65 + p * 0.42, 0.05);
+        plank.rotation.z = (p % 2 === 0 ? 1 : -1) * 0.03;
+        winGroup.add(plank);
+        planks.push(plank);
       }
-      doorGroup.add(bar);
-    }
 
-    const collider = {
-      id,
-      minX: x - Math.max(width, 0.5) * 0.5,
-      maxX: x + Math.max(width, 0.5) * 0.5,
-      minZ: z - Math.max(depth, 0.5) * 0.5,
-      maxZ: z + Math.max(depth, 0.5) * 0.5,
-    };
-    this.colliders.push(collider);
+      // Collider de janela (tag 'win'): bloqueia o jogador, zumbis atravessam
+      const half = s.width / 2;
+      if (Math.abs(Math.sin(s.rotY)) > 0.5) {
+        this._addCollider(s.pos.x - 0.25, s.pos.z - half, s.pos.x + 0.25, s.pos.z + half, 2.8, 'win');
+      } else {
+        this._addCollider(s.pos.x - half, s.pos.z - 0.25, s.pos.x + half, s.pos.z + 0.25, 2.8, 'win');
+      }
 
-    this.doors.push({
-      id,
-      label,
-      cost,
-      unlocksZone,
-      position: new THREE.Vector3(x, 1.5, z),
-      mesh: doorGroup,
-      collider,
-      isOpen: false,
-      openingProgress: 0,
-    });
-  }
-
-  _addWallBuy({ weaponId, weaponName, cost, ammoCost, x, y, z, rotY }) {
-    const tex = createWallBuyTexture(weaponName, cost);
-    const mesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.7, 0.85),
-      new THREE.MeshBasicMaterial({
-        map: tex,
-        transparent: true,
-        depthWrite: false,
-      })
-    );
-    mesh.position.set(x, y, z);
-    mesh.rotation.y = rotY;
-    this.mapGroup.add(mesh);
-
-    this.wallBuys.push({
-      weaponId,
-      weaponName,
-      cost,
-      ammoCost: ammoCost || Math.floor(cost * 0.5),
-      position: new THREE.Vector3(x, y, z),
-      mesh,
-    });
-  }
-
-  _buildArena() {
-    const H = 4.2;
-
-    // Chão principal
-    this._addBlock(0, -0.1, 0, 44, 0.2, 44, this.materials.floor, false);
-
-    // ====================================================
-    // MUROS EXTERNOS COM ABERTURAS PARA AS 6 JANELAS
-    // ====================================================
-    // 1. Parede Sul (Z = +22): Janela central na Sala Inicial (x = 0, z = 22)
-    this._addBlock(-11.55, H / 2, 22, 20.9, H, 1, this.materials.wall);
-    this._addBlock(11.55, H / 2, 22, 20.9, H, 1, this.materials.wall);
-    this._addBarricadedWindow({ id: 'win_start_south', zone: 'START', x: 0, z: 22, orientation: 'NORTH' });
-
-    // 2. Parede Leste (X = +22): Janela na Sala Inicial (z = 14) e Janela no Pátio (z = -2)
-    this._addBlock(22, H / 2, 18.55, 1, H, 6.9, this.materials.wall);
-    this._addBarricadedWindow({ id: 'win_start_east', zone: 'START', x: 22, z: 14, orientation: 'WEST' });
-    this._addBlock(22, H / 2, 6.0, 1, H, 13.8, this.materials.wall);
-    this._addBarricadedWindow({ id: 'win_court_east', zone: 'COURTYARD', x: 22, z: -2, orientation: 'WEST' });
-    this._addBlock(22, H / 2, -12.55, 1, H, 18.9, this.materials.wall);
-
-    // 3. Parede Oeste (X = -22): Janela na Ala Oeste (z = 6) e Janela na Câmara PaP (z = -16)
-    this._addBlock(-22, H / 2, 14.55, 1, H, 14.9, this.materials.wall);
-    this._addBarricadedWindow({ id: 'win_west_main', zone: 'WEST', x: -22, z: 6, orientation: 'EAST' });
-    this._addBlock(-22, H / 2, -5.0, 1, H, 19.8, this.materials.wall);
-    this._addBarricadedWindow({ id: 'win_pap_west', zone: 'PAP_ROOM', x: -22, z: -16, orientation: 'EAST' });
-    this._addBlock(-22, H / 2, -19.55, 1, H, 4.9, this.materials.wall);
-
-    // 4. Parede Norte (Z = -22): Janela na Câmara PaP (x = 10)
-    this._addBlock(-6.55, H / 2, -22, 30.9, H, 1, this.materials.wall);
-    this._addBarricadedWindow({ id: 'win_pap_north', zone: 'PAP_ROOM', x: 10, z: -22, orientation: 'SOUTH' });
-    this._addBlock(16.55, H / 2, -22, 10.9, H, 1, this.materials.wall);
-
-    // ====================================================
-    // SETOR 1: SALA INICIAL (START)
-    // ====================================================
-    // Parede Norte da Sala Inicial (com vão de 6m no centro para o Portão do Pátio)
-    this._addBlock(-5.5, H / 2, 8, 5, H, 0.8, this.materials.wall);
-    this._addBlock(5.5, H / 2, 8, 5, H, 0.8, this.materials.wall);
-    this._addBlock(0, 3.7, 8, 6, 1.0, 0.8, this.materials.trim, false); // Verga sem colisão!
-
-    // Parede Oeste da Sala Inicial (com vão de 4.5m para o Portão da Ala Oeste)
-    this._addBlock(-8, H / 2, 18.75, 0.8, H, 6.5, this.materials.wall);
-    this._addBlock(-8, H / 2, 9.5, 0.8, H, 3.0, this.materials.wall);
-    this._addBlock(-8, 3.7, 13.25, 0.8, 1.0, 4.5, this.materials.trim, false); // Verga sem colisão!
-
-    // Parede Leste da Sala Inicial (com abertura livre de 4m perto da janela leste)
-    this._addBlock(8, H / 2, 18.5, 0.8, H, 7.0, this.materials.wall);
-    this._addBlock(8, H / 2, 9.5, 0.8, H, 3.0, this.materials.wall);
-
-    // Wall Buy inicial: Olympia (500 pts)
-    this._addWallBuy({
-      weaponId: 'olympia',
-      weaponName: 'OLYMPIA',
-      cost: 500,
-      ammoCost: 250,
-      x: 7.55,
-      y: 1.55,
-      z: 18,
-      rotY: -Math.PI / 2,
-    });
-
-    // PORTÃO 1 (BARATO): Sala Inicial -> Ala Oeste (500 pts)
-    this._addBuyableDoor({
-      id: 'door_west',
-      label: 'Abrir Ala Oeste',
-      cost: 500,
-      x: -8,
-      z: 13.25,
-      width: 0.45,
-      depth: 4.5,
-      unlocksZone: 'WEST',
-    });
-
-    // PORTÃO 2 (BARATO): Sala Inicial -> Pátio Central (750 pts)
-    this._addBuyableDoor({
-      id: 'door_courtyard',
-      label: 'Abrir Pátio Central',
-      cost: 750,
-      x: 0,
-      z: 8,
-      width: 6.0,
-      depth: 0.45,
-      unlocksZone: 'COURTYARD',
-    });
-
-    // ====================================================
-    // SETOR 2: ALA OESTE / DEPÓSITO (WEST)
-    // ====================================================
-    this._addBlock(-8, H / 2, -1, 0.8, H, 18, this.materials.wall);
-    this._addBlock(-18.75, H / 2, -10, 6.5, H, 0.8, this.materials.wall);
-    this._addBlock(-9.5, H / 2, -10, 3.0, H, 0.8, this.materials.wall);
-    this._addBlock(-13.25, 3.7, -10, 4.5, 1.0, 0.8, this.materials.trim, false); // Verga sem colisão!
-
-    this._addBlock(-15, 0.75, 11, 2.2, 1.5, 2.2, this.materials.crate);
-    this._addBlock(-13.5, 0.55, -2, 1.8, 1.1, 1.8, this.materials.crate);
-
-    // Wall Buy: MP5 SD (1000 pts)
-    this._addWallBuy({
-      weaponId: 'mp5',
-      weaponName: 'MP5 SD',
-      cost: 1000,
-      ammoCost: 500,
-      x: -8.45,
-      y: 1.55,
-      z: 2,
-      rotY: -Math.PI / 2,
-    });
-
-    // PORTÃO 3: Ala Oeste -> Câmara de Energia (1000 pts)
-    this._addBuyableDoor({
-      id: 'door_pap_west',
-      label: 'Abrir Câmara de Energia',
-      cost: 1000,
-      x: -13.25,
-      z: -10,
-      width: 4.5,
-      depth: 0.45,
-      unlocksZone: 'PAP_ROOM',
-    });
-
-    // ====================================================
-    // SETOR 3: PÁTIO CENTRAL (COURTYARD)
-    // ====================================================
-    this._addBlock(4, H / 2, -1, 1.6, H, 1.6, this.materials.trim);
-    this._addBlock(14, 0.7, 3, 2.0, 1.4, 2.0, this.materials.crate);
-
-    this._addBlock(-1.5, H / 2, -10, 13, H, 0.8, this.materials.wall);
-    this._addBlock(16.5, H / 2, -10, 10, H, 0.8, this.materials.wall);
-    this._addBlock(8.25, 3.7, -10, 6.5, 1.0, 0.8, this.materials.trim, false); // Verga sem colisão!
-
-    // Wall Buy: XM4 (1500 pts)
-    this._addWallBuy({
-      weaponId: 'xm4',
-      weaponName: 'XM4',
-      cost: 1500,
-      ammoCost: 750,
-      x: 21.45,
-      y: 1.55,
-      z: -6,
-      rotY: -Math.PI / 2,
-    });
-
-    // Wall Buy: AK-47 (2000 pts) — parede oeste do pátio, de frente pra área de treino
-    this._addWallBuy({
-      weaponId: 'ak47',
-      weaponName: 'AK-47',
-      cost: 2000,
-      ammoCost: 1000,
-      x: -7.55,
-      y: 1.55,
-      z: -5,
-      rotY: Math.PI / 2,
-    });
-
-    // PORTÃO 4: Pátio -> Câmara Pack-a-Punch (1250 pts)
-    this._addBuyableDoor({
-      id: 'door_pap_east',
-      label: 'Abrir Câmara Pack-a-Punch',
-      cost: 1250,
-      x: 8.25,
-      z: -10,
-      width: 6.5,
-      depth: 0.45,
-      unlocksZone: 'PAP_ROOM',
-    });
-
-    // ====================================================
-    // SETOR 4: CÂMARA PACK-A-PUNCH (PAP_ROOM)
-    // ====================================================
-    this._addBlock(0, 0.15, -18, 3.4, 0.3, 2.4, this.materials.trim, false);
-    this.anchors.packAPunch.set(0, 0.3, -18);
-
-    // Wall Buy: FFAR 1 (1750 pts)
-    this._addWallBuy({
-      weaponId: 'ffar1',
-      weaponName: 'FFAR 1',
-      cost: 1750,
-      ammoCost: 850,
-      x: -12,
-      y: 1.55,
-      z: -21.45,
-      rotY: 0,
+      this.windows.push({
+        id: s.id,
+        zone: 'RUA_PRINCIPAL',
+        position: s.pos.clone(),
+        spawnPos: s.spawnPos.clone(),
+        entryPos: s.pos.clone().add(new THREE.Vector3(Math.sin(s.rotY) * 1.4, 0, Math.cos(s.rotY) * 1.4)),
+        planks,
+        plankCount: 4,
+        maxPlanks: 4,
+        tearTimer: 0,
+      });
     });
   }
 
   /**
-   * Retorna os pontos de spawn das janelas pertencentes às zonas já desbloqueadas
+   * Armas de parede iniciais na Rua Principal
    */
+  _buildWallBuys() {
+    const buys = [
+      { weaponId: 'olympia', weaponName: 'OLYMPIA', cost: 500, ammoCost: 250, pos: new THREE.Vector3(-6.95, 1.4, 16), rotY: Math.PI / 2 },
+      { weaponId: 'mp5', weaponName: 'MP5 SD', cost: 1000, ammoCost: 500, pos: new THREE.Vector3(6.95, 1.4, -4), rotY: -Math.PI / 2 },
+    ];
+
+    buys.forEach((b) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 96;
+      const ctx = canvas.getContext('2d');
+      ctx.strokeStyle = '#d8e2ee';
+      ctx.lineWidth = 4;
+      ctx.setLineDash([8, 6]);
+      ctx.strokeRect(6, 6, 244, 84);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 24px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(b.weaponName, 128, 46);
+      ctx.font = '18px monospace';
+      ctx.fillStyle = '#ffd24d';
+      ctx.fillText(`${b.cost} PTS`, 128, 74);
+
+      const chalk = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.5, 0.56),
+        new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true })
+      );
+      chalk.position.copy(b.pos);
+      chalk.rotation.y = b.rotY;
+      this.group.add(chalk);
+
+      this.wallBuys.push({
+        weaponId: b.weaponId,
+        weaponName: b.weaponName,
+        cost: b.cost,
+        ammoCost: b.ammoCost,
+        position: new THREE.Vector3(b.pos.x, 0, b.pos.z),
+      });
+    });
+  }
+
   getActiveSpawnPoints() {
-    return this.spawnPoints.filter((sp) => this.unlockedZones.has(sp.zone));
+    return this.windows.map((w) => ({
+      pos: w.spawnPos.clone(),
+      window: w,
+    }));
   }
 
-  /**
-   * Identifica em qual setor do mapa uma posição está
-   */
-  getZoneAtPosition(pos) {
-    if (pos.z < -10) return 'PAP_ROOM';
-    if (pos.x < -8) return 'WEST';
-    if (pos.z > 8) return 'START';
-    return 'COURTYARD';
-  }
-
-  /**
-   * NAVEGAÇÃO INTELIGENTE DE ZUMBI (Impede zumbis de atravessar ou empurrar paredes!)
-   * Gerencia: 1) Caminhar até a janela -> 2) Quebrar tábuas -> 3) Pular janela -> 4) Seguir portões abertos
-   * (adaptado: opera em zombie.root; flags ficam na instância Zombie)
-   */
-  moveZombie(zombie, playerPos, speed, dt) {
-    const zp = zombie.root.position;
-
-    // 1. Se o zumbi nasceu em uma janela barricada e ainda está do lado de fora:
-    if (zombie.spawnWindow && !zombie.hasEnteredArena) {
-      const win = zombie.spawnWindow;
-
-      if (!zombie.isClimbingWindow) {
-        const distToSill = zp.distanceTo(win.sillPos);
-
-        if (distToSill > 0.35) {
-          // Anda até a grade da janela
-          const dir = new THREE.Vector3().subVectors(win.sillPos, zp);
-          dir.y = 0;
-          dir.normalize();
-          zp.addScaledVector(dir, speed * dt);
-          zombie.root.rotation.y = Math.atan2(dir.x, dir.z);
-          return;
-        }
-
-        // Chegou na janela: arranca as tábuas uma por uma antes de entrar
-        if (win.plankCount > 0) {
-          win.breakProgress += dt;
-          if (win.breakProgress >= 1.15) {
-            win.breakProgress = 0;
-            this.damageWindowPlank(win);
-          }
-          return;
-        }
-
-        // Todas as tábuas quebradas: inicia travessia do parapeito da janela!
-        zombie.isClimbingWindow = true;
-        zombie.climbProgress = 0;
-      }
-
-      // Animação suave pulando o parapeito da janela para dentro da arena
-      zombie.climbProgress += dt * 1.4;
-      const t = Math.min(1, zombie.climbProgress);
-      zp.lerpVectors(win.sillPos, win.insidePos, t);
-      zp.y = Math.sin(t * Math.PI) * 0.85; // Eleva para passar por cima do parapeito
-
-      if (t >= 1) {
-        zp.y = 0;
-        zombie.hasEnteredArena = true;
-        zombie.isClimbingWindow = false;
-      }
-      return;
-    }
-
-    // 2. Zumbi já está dentro da arena: navega por zonas através dos portões abertos
-    const zombieZone = this.getZoneAtPosition(zp);
-    const playerZone = this.getZoneAtPosition(playerPos);
-    let targetPos = playerPos;
-
-    if (zombieZone !== playerZone) {
-      const nextWaypoint = this._getNextZoneWaypoint(zombieZone, playerZone);
-      if (nextWaypoint) {
-        targetPos = nextWaypoint;
-      }
-    }
-
-    const moveDir = new THREE.Vector3().subVectors(targetPos, zp);
-    moveDir.y = 0;
-    if (moveDir.lengthSq() > 0.001) {
-      moveDir.normalize();
-      zp.addScaledVector(moveDir, speed * dt);
-      zombie.root.rotation.y = Math.atan2(moveDir.x, moveDir.z);
-    }
-
-    // 3. Aplica colisão rígida contra TODAS as paredes, caixas e portões fechados!
-    this.resolveCollisions(zp, 0.42);
-  }
-
-  _getNextZoneWaypoint(fromZone, toZone) {
-    const direct = this.zonePortals[`${fromZone}->${toZone}`];
-    if (direct && this._isDoorOpen(direct.doorId)) {
-      return direct.point;
-    }
-
-    // Rota alternativa de 2 passos (ex: WEST -> START -> COURTYARD ou WEST -> PAP_ROOM -> COURTYARD)
-    const allZones = ['START', 'WEST', 'COURTYARD', 'PAP_ROOM'];
-    for (const mid of allZones) {
-      if (mid === fromZone || mid === toZone) continue;
-      const leg1 = this.zonePortals[`${fromZone}->${mid}`];
-      const leg2 = this.zonePortals[`${mid}->${toZone}`];
-      if (leg1 && leg2 && this._isDoorOpen(leg1.doorId) && this._isDoorOpen(leg2.doorId)) {
-        return leg1.point;
-      }
-    }
-    return null;
-  }
-
-  _isDoorOpen(doorId) {
-    const d = this.doors.find((door) => door.id === doorId);
-    return d ? d.isOpen : false;
-  }
-
-  damageWindowPlank(win) {
-    if (!win || win.plankCount <= 0) return false;
-    win.plankCount--;
-    win.planks[win.plankCount].visible = false;
-    this._playWoodSnapSound();
+  tryOpenDoor(door, points, onSpend) {
+    if (door.isOpen || points < door.cost) return false;
+    door.isOpen = true;
+    if (door.mesh) door.mesh.visible = false;
+    if (door.unlocksZone) this.unlockedZones.add(door.unlocksZone);
+    if (onSpend) onSpend(door.cost);
     return true;
   }
 
-  repairWindowPlank(win, onEarnPoints) {
-    if (!win || win.plankCount >= win.maxPlanks) return false;
-    const now = performance.now();
-    if (now - this.lastRepairTime < 550) return false; // Ritmo realista de martelada
-
-    this.lastRepairTime = now;
+  repairWindowPlank(win, onEarn) {
+    if (win.plankCount >= win.maxPlanks) return false;
     win.planks[win.plankCount].visible = true;
     win.plankCount++;
-    if (onEarnPoints) onEarnPoints(10); // +10 pontos por tábua reconstruída
-    this._playWoodHammerSound();
+    playHammer();
+    if (onEarn) onEarn(10);
     return true;
   }
 
-  /**
-   * Retorna prompt de interação para Portões, Janelas danificadas e Wall Buys
-   */
-  getInteractablePrompt(playerPos, maxDist = 3.2) {
-    for (const door of this.doors) {
-      if (door.isOpen) continue;
-      if (playerPos.distanceTo(door.position) <= maxDist) {
-        return {
-          type: 'DOOR',
-          target: door,
-          text: `Pressione [F] para ${door.label} [Custo: ${door.cost}]`,
-        };
+  resolveCollisions(pos, radius, skipWindows = false) {
+    for (const c of this.colliders) {
+      if (pos.y >= c.max.y) continue;
+      if (skipWindows && c.tag === 'win') continue;
+      const nx = Math.max(c.min.x, Math.min(c.max.x, pos.x));
+      const nz = Math.max(c.min.z, Math.min(c.max.z, pos.z));
+      const dx = pos.x - nx;
+      const dz = pos.z - nz;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < radius * radius) {
+        const d = Math.sqrt(d2) || 0.001;
+        const push = (radius - d) / d;
+        pos.x += dx * push;
+        pos.z += dz * push;
       }
     }
-
-    for (const win of this.windows) {
-      if (win.plankCount < win.maxPlanks && playerPos.distanceTo(win.position) <= maxDist) {
-        return {
-          type: 'WINDOW',
-          target: win,
-          text: `Pressione [F] para reconstruir barricada (${win.plankCount}/${win.maxPlanks}) [+10 pts]`,
-        };
-      }
-    }
-
-    for (const wb of this.wallBuys) {
-      if (playerPos.distanceTo(wb.position) <= maxDist) {
-        return {
-          type: 'WALL_BUY',
-          target: wb,
-          text: `Pressione [F] para comprar ${wb.weaponName} [${wb.cost}] | Munição [${wb.ammoCost}]`,
-        };
-      }
-    }
-
-    return null;
   }
 
-  tryOpenDoor(door, currentPoints, onSpendPoints) {
-    if (!door || door.isOpen) return false;
-    if (currentPoints < door.cost) return false;
+  moveZombie(z, playerPos, speed, dt) {
+    const pos = z.root.position;
+    const win = z.spawnWindow;
 
-    onSpendPoints(door.cost);
-    door.isOpen = true;
-    this.unlockedZones.add(door.unlocksZone);
+    // 1. Se ainda não entrou na rua, vai até a barricada e quebra as tábuas
+    if (win && !z.hasEnteredArena) {
+      const toWin = new THREE.Vector3().subVectors(win.position, pos);
+      toWin.y = 0;
+      const dist = toWin.length();
 
-    // Remove imediatamente o colisor físico do portão
-    const idx = this.colliders.indexOf(door.collider);
-    if (idx !== -1) this.colliders.splice(idx, 1);
+      if (dist > 0.65) {
+        toWin.normalize();
+        pos.addScaledVector(toWin, speed * dt);
+        z.root.rotation.y = Math.atan2(toWin.x, toWin.z);
+        return;
+      }
 
-    this._playDoorOpenSound();
-    return true;
-  }
-
-  /**
-   * Colisão circular multi-passagem (2 iterações evitam vazamento em quinas)
-   */
-  resolveCollisions(position, radius = 0.45) {
-    for (let iter = 0; iter < 2; iter++) {
-      for (let i = 0; i < this.colliders.length; i++) {
-        const box = this.colliders[i];
-
-        const closestX = THREE.MathUtils.clamp(position.x, box.minX, box.maxX);
-        const closestZ = THREE.MathUtils.clamp(position.z, box.minZ, box.maxZ);
-
-        const dx = position.x - closestX;
-        const dz = position.z - closestZ;
-        const distSq = dx * dx + dz * dz;
-
-        if (distSq < radius * radius) {
-          const dist = Math.sqrt(distSq);
-          if (dist > 0.0001) {
-            const overlap = radius - dist;
-            position.x += (dx / dist) * overlap;
-            position.z += (dz / dist) * overlap;
-          } else {
-            // Caso o centro esteja exatamente dentro da borda, empurra para o lado mais próximo
-            const penLeft = Math.abs(position.x - box.minX);
-            const penRight = Math.abs(box.maxX - position.x);
-            const penTop = Math.abs(position.z - box.minZ);
-            const penBottom = Math.abs(box.maxZ - position.z);
-            const minPen = Math.min(penLeft, penRight, penTop, penBottom);
-
-            if (minPen === penLeft) position.x = box.minX - radius;
-            else if (minPen === penRight) position.x = box.maxX + radius;
-            else if (minPen === penTop) position.z = box.minZ - radius;
-            else position.z = box.maxZ + radius;
-          }
+      if (win.plankCount > 0) {
+        win.tearTimer += dt;
+        if (win.tearTimer >= 1.1) {
+          win.tearTimer = 0;
+          win.plankCount--;
+          win.planks[win.plankCount].visible = false;
+          playWoodTear();
         }
+        return;
       }
+
+      // Atravessa a janela para dentro da Rua Principal
+      const toEntry = new THREE.Vector3().subVectors(win.entryPos, pos);
+      toEntry.y = 0;
+      if (toEntry.length() > 0.35) {
+        toEntry.normalize();
+        pos.addScaledVector(toEntry, speed * dt);
+        z.root.rotation.y = Math.atan2(toEntry.x, toEntry.z);
+        return;
+      }
+      z.hasEnteredArena = true;
     }
+
+    // 2. Persegue o jogador pela Rua Principal
+    const dir = new THREE.Vector3().subVectors(playerPos, pos);
+    dir.y = 0;
+    const dist = dir.length();
+    if (dist > 0.85) {
+      dir.normalize();
+      pos.addScaledVector(dir, speed * dt);
+      z.root.rotation.y = Math.atan2(dir.x, dir.z);
+    }
+    this.resolveCollisions(pos, 0.38, true);
   }
 
   update(dt) {
-    for (const door of this.doors) {
-      if (door.isOpen && door.openingProgress < 1) {
-        door.openingProgress = Math.min(1, door.openingProgress + dt * 2.2);
-        door.mesh.position.y = door.openingProgress * 3.4;
-        if (door.openingProgress >= 1) {
-          door.mesh.visible = false;
-        }
-      }
-    }
-  }
-
-  _audio() {
-    if (!this._ctx) {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return null;
-      this._ctx = new AudioCtx();
-    }
-    if (this._ctx.state === 'suspended') this._ctx.resume();
-    return this._ctx;
-  }
-
-  _playDoorOpenSound() {
-    const ctx = this._audio();
-    if (!ctx) return;
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(110, now);
-    osc.frequency.exponentialRampToValueAtTime(48, now + 0.55);
-    gain.gain.setValueAtTime(0.12, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.6);
-  }
-
-  _playWoodSnapSound() {
-    const ctx = this._audio();
-    if (!ctx) return;
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'square';
-    osc.frequency.setValueAtTime(160, now);
-    osc.frequency.exponentialRampToValueAtTime(55, now + 0.09);
-    gain.gain.setValueAtTime(0.09, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.1);
-  }
-
-  _playWoodHammerSound() {
-    const ctx = this._audio();
-    if (!ctx) return;
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(240, now);
-    osc.frequency.exponentialRampToValueAtTime(85, now + 0.08);
-    gain.gain.setValueAtTime(0.11, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.09);
+    // Reservado para efeitos futuros da rua (postes piscando, fumaça de bueiro, etc.)
   }
 }

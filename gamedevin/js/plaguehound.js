@@ -177,8 +177,11 @@ export function createPlaguehound(options = {}) {
   root.name = 'Plaguehound';
 
   const bodyGroup = new THREE.Group();
-  bodyGroup.position.set(0, 0.46, 0);
+  bodyGroup.position.set(0, 0.72, 0);
   root.add(bodyGroup);
+
+  const modelScale = options.scale || 1.68;
+  root.scale.setScalar(modelScale);
 
   const chest = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.29, 0.38), assets.hideMat);
   chest.position.set(0, 0.02, 0.14);
@@ -335,7 +338,7 @@ export function createPlaguehound(options = {}) {
       if (this.lungeTimer > 0) {
         this.lungeTimer = Math.max(0, this.lungeTimer - clampedDt);
         const p = Math.sin((1 - this.lungeTimer / 0.32) * Math.PI);
-        bodyGroup.position.y = 0.46 + p * 0.24;
+        bodyGroup.position.y = 0.72 + p * 0.24;
         bodyGroup.rotation.x = -p * 0.32;
         headGroup.rotation.x = p * 0.25;
         jawGroup.rotation.x = p * 0.58;
@@ -352,7 +355,7 @@ export function createPlaguehound(options = {}) {
         const r1 = Math.sin(this.animPhase + Math.PI);
         const r2 = Math.sin(this.animPhase + Math.PI + 0.55);
 
-        bodyGroup.position.y = 0.46 + Math.abs(Math.sin(this.animPhase)) * 0.065;
+        bodyGroup.position.y = 0.72 + Math.abs(Math.sin(this.animPhase)) * 0.065;
         bodyGroup.rotation.x = Math.cos(this.animPhase) * 0.09;
         headGroup.rotation.x = -Math.cos(this.animPhase) * 0.07;
         jawGroup.rotation.x = 0.22 + Math.max(0, Math.sin(this.animPhase * 0.5)) * 0.18;
@@ -370,7 +373,7 @@ export function createPlaguehound(options = {}) {
         legBR.hipPivot.rotation.x = r2 * 0.82;
         legBR.kneePivot.rotation.x = -Math.max(0, r2) * 0.60;
       } else {
-        bodyGroup.position.y = 0.45 + Math.sin(this.animPhase) * 0.015;
+        bodyGroup.position.y = 0.71 + Math.sin(this.animPhase) * 0.015;
         bodyGroup.rotation.x = 0;
         jawGroup.rotation.x = 0.28 + Math.sin(this.animPhase) * 0.08;
         legFL.hipPivot.rotation.x = 0;

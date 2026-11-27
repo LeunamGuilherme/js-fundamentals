@@ -342,6 +342,7 @@ window.__player = player;
 window.__z = zombies;
 window.__pu = spawnPowerup;
 window.__map = map;
+window.__cam = camera;
 window.__rayTest = () => {
   camera.getWorldDirection(_dir);
   raycaster.set(camera.getWorldPosition(new THREE.Vector3()), _dir);

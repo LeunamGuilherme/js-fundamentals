@@ -833,8 +833,8 @@ export function createAK47Viewmodel() {
       } else if (t < 0.55) {
         if (!state.spentEjected && spentMagGroup) {
           state.spentEjected = true;
-          spentMagVel.set(0.42, -0.45, -0.85);
-          spentMagAngVel.set(-8.5, 2.2, 6.4);
+          spentMagVel.set(0.55, 0.28, -1.05);
+          spentMagAngVel.set(-9.5, 3.0, 7.2);
         }
         const k = (t - 0.22) / 0.33;
         if (k < 0.45) {
@@ -861,11 +861,11 @@ export function createAK47Viewmodel() {
 
       if (state.spentEjected && spentMagGroup) {
         spentMagGroup.position.addScaledVector(spentMagVel, clampedDt);
-        spentMagVel.y -= 6.0 * clampedDt;
+        spentMagVel.y -= 4.2 * clampedDt;
         spentMagGroup.rotation.x += spentMagAngVel.x * clampedDt;
         spentMagGroup.rotation.y += spentMagAngVel.y * clampedDt;
         spentMagGroup.rotation.z += spentMagAngVel.z * clampedDt;
-        if (spentMagGroup.position.y < -1.1) clearSpentMag();
+        if (spentMagGroup.position.y < -1.4) clearSpentMag();
       }
 
       if (t >= 1) {

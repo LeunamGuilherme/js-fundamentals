@@ -482,9 +482,17 @@ export class ZombiesMapManager {
     this._addBox(14.0, 0.22, 15.4, -14.0, 3.29, 19.7, woodFloorMat, true);
     this._addBox(3.5, 0.22, 3.6, -8.75, 3.29, 29.2, woodFloorMat, true);
     this._addBox(3.2, 0.22, 3.6, -19.4, 3.29, 29.2, woodFloorMat, true);
-    this._addBox(7.3, 1.05, 0.14, -14.15, 3.92, 27.45, trimMat, true);
-    // Corrimão superior destacado
-    this._addBox(7.4, 0.08, 0.22, -14.15, 4.46, 27.45, trimMat, false);
+    // Guarda-corpo apenas no corredor do topo da escada (X: -17.8 a -15.5)
+    this._addBox(2.3, 1.05, 0.14, -16.65, 3.92, 27.45, trimMat, true);
+    this._addBox(2.4, 0.08, 0.22, -16.65, 4.46, 27.45, trimMat, false);
+
+    // Paredes fechando o poço da escada em relação ao Quarto 1 (piso Y=3.40 ao teto Y=6.60)
+    this._addBox(5.1, 3.2, 0.22, -13.0, 5.0, 27.45, intWallMat, true);   // Fechamento Sul (X: -15.5 a -10.5)
+    this._addBox(0.22, 3.2, 3.55, -10.5, 5.0, 29.225, intWallMat, true); // Fechamento Leste ao lado da cama (Z: 27.45 a 31.0)
+
+    // Rodapés internos dessas novas paredes no Quarto 1
+    this._addBox(5.0, 0.12, 0.04, -13.0, 3.46, 27.32, trimMat, false);
+    this._addBox(0.04, 0.12, 3.4, -10.37, 3.46, 29.15, trimMat, false);
 
     // Forro/Teto do 2º Andar (Y = 6.62) + Vigas de Madeira
     this._addBox(14.1, 0.16, 19.1, -14.0, 6.64, 21.5, ceilingMat, false);
@@ -735,8 +743,8 @@ export class ZombiesMapManager {
     this._addBox(1.48, 0.24, 1.68, -8.65, 3.82, 29.5, quilt1Mat, false); // Edredom
     this._addBox(0.42, 0.14, 0.64, -7.56, 3.97, 29.08, pillowMat, false); // Travesseiro 1
     this._addBox(0.42, 0.14, 0.64, -7.56, 3.97, 29.92, pillowMat, false); // Travesseiro 2
-    // Tapete ao lado da cama
-    this._addBox(1.5, 0.02, 2.2, -10.35, 3.41, 29.3, rug1Mat, false);
+    // Tapete ao lado da cama (ajustado para não atravessar a parede em X = -10.5)
+    this._addBox(0.85, 0.02, 2.0, -9.85, 3.41, 29.3, rug1Mat, false);
 
     // Criado-mudo + Abajur Quente (X: -7.52, Z: 28.15)
     this._addBox(0.52, 0.56, 0.54, -7.52, 3.68, 28.15, woodMat, true);

@@ -377,20 +377,20 @@ function callBot() {
   _callDir.set(-Math.sin(player.yaw) * cp, Math.sin(player.pitch), -Math.cos(player.yaw) * cp);
   _callOrg.set(player.pos.x, player.pos.y + 1.55, player.pos.z);
   let best = null, bestAng = 0.16;
-  const consider = (pos, label) => {
+  const consider = (pos, label, kind, obj) => {
     _callTo.copy(pos).sub(_callOrg);
     const dist = _callTo.length();
     if (dist < 1.5 || dist > 32) return;
     _callTo.normalize();
     const ang = _callDir.angleTo(_callTo);
-    if (ang < bestAng) { bestAng = ang; best = { pos, label }; }
+    if (ang < bestAng) { bestAng = ang; best = { pos, label, kind, obj }; }
   };
-  for (const d of map.doors) if (!d.isOpen) consider(d.position, d.label);
-  for (const wb of map.wallBuys) consider(wb.position, wb.weaponName);
-  for (const pm of perkMachines) consider(pm.group.position, pm.name);
-  consider(papMachine.position, 'PACK-A-PUNCH');
+  for (const d of map.doors) if (!d.isOpen) consider(d.position, d.label, 'door', d);
+  for (const wb of map.wallBuys) consider(wb.position, wb.weaponName, 'wallbuy', wb);
+  for (const pm of perkMachines) consider(pm.group.position, pm.name, 'perk', pm);
+  consider(papMachine.position, 'PACK-A-PUNCH', 'pap', papMachine);
   if (best) {
-    bot.callTo(best.pos);
+    bot.callTo(best.pos, { kind: best.kind, obj: best.obj });
     hud.announce(`ALIADO: A CAMINHO — ${String(best.label).toUpperCase()}`, 1500);
     return;
   }

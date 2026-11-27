@@ -753,13 +753,16 @@ export class ZombiesMapManager {
       zombie._progT = 0; zombie._refX = zp.x; zombie._refZ = zp.z;
     } else {
       zombie._progT = (zombie._progT || 0) + dt;
+      zombie._detourCoolT = Math.max(0, (zombie._detourCoolT || 0) - dt);
       if (zombie._progT > 0.6) {
         const prog = Math.hypot(zp.x - (zombie._refX ?? zp.x), zp.z - (zombie._refZ ?? zp.z));
         zombie._refX = zp.x; zombie._refZ = zp.z; zombie._progT = 0;
         if (!(zombie._detourT > 0) && prog < speed * 0.18) {
           zombie._detourT = 1.6;
+          const committed = zombie._detourCoolT > 0 ? zombie._detourSign : 0;
           const toPX = playerPos.x - zp.x, toPZ = playerPos.z - zp.z;
-          zombie._detourSign = (-moveDir.z * toPX + moveDir.x * toPZ) >= 0 ? 1 : -1;
+          zombie._detourSign = committed || (((-moveDir.z * toPX + moveDir.x * toPZ) >= 0) ? 1 : -1);
+          zombie._detourCoolT = 5;
         }
       }
     }

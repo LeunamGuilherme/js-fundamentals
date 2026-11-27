@@ -82,8 +82,8 @@ export class Bot {
     this.setWeapon('pistol');
   }
 
-  callTo(pos) {
-    this.mission = { type: 'call', pos: pos.clone ? pos.clone() : pos };
+  callTo(pos, target) {
+    this.mission = { type: 'call', pos: pos.clone ? pos.clone() : pos, target: target || null };
     this.missionT = 0;
   }
 
@@ -178,13 +178,21 @@ export class Bot {
       this._progT = 0; this._refX = bp.x; this._refZ = bp.z;
     } else {
       this._progT = (this._progT || 0) + dt;
+      this._detourCoolT = Math.max(0, (this._detourCoolT || 0) - dt);
       if (this._progT > 0.6) {
         const prog = Math.hypot(bp.x - (this._refX ?? bp.x), bp.z - (this._refZ ?? bp.z));
         this._refX = bp.x; this._refZ = bp.z; this._progT = 0;
         if (!(this._detourT > 0) && prog < speed * 0.18) {
-          this._detourT = 1.2;
+          const committed = this._detourCoolT > 0 ? this._detourSign : 0;
           const toTX = targetPos.x - bp.x, toTZ = targetPos.z - bp.z;
-          this._detourSign = (-_v.z * toTX + _v.x * toTZ) >= 0 ? 1 : -1;
+          let s = committed || (((-_v.z * toTX + _v.x * toTZ) >= 0) ? 1 : -1);
+          const px = bp.x - _v.z * s * 1.4, pz = bp.z + _v.x * s * 1.4;
+          _aim.set(px, 0, pz);
+          this.map.resolveCollisions(_aim, 0.38);
+          if (!committed && Math.abs(_aim.x - px) + Math.abs(_aim.z - pz) > 0.01) s = -s;
+          this._detourSign = s;
+          this._detourT = 3.0;
+          this._detourCoolT = 5;
         }
       }
     }
@@ -252,6 +260,41 @@ export class Bot {
     if (!sh) return;
     const bp = this.root.position;
     const dxz = (p) => Math.hypot(bp.x - p.x, bp.z - p.z);
+    const call = this.mission && this.mission.type === 'call' ? this.mission.target : null;
+    if (call) {
+      if (call.kind === 'door' && !call.obj.isOpen && dxz(call.obj.position) < 3.0) {
+        if (sh.tryDoor(call.obj)) { sh.announce(`ALIADO COMPROU ${call.obj.label.toUpperCase()}`); this.mission = null; return; }
+      } else if (call.kind === 'wallbuy' && dxz(call.obj.position) < 2.8) {
+        const wid = sh.buyToWeapon[call.obj.weaponId];
+        if (wid && sh.points() >= call.obj.cost) {
+          sh.spend(call.obj.cost);
+          this.setWeapon(wid);
+          this.papLevel = 0;
+          this.damage = this.baseDamage;
+          sh.announce(`ALIADO COMPROU ${call.obj.weaponName.toUpperCase()}`);
+          this.mission = null;
+          return;
+        }
+      } else if (call.kind === 'perk' && dxz(call.obj.group.position) < 2.6 && !sh.playerHasPerk(call.obj.id) && sh.points() >= call.obj.price) {
+        sh.spend(call.obj.price);
+        sh.givePerk(call.obj);
+        sh.announce(`ALIADO COMPROU ${call.obj.name.toUpperCase()}`);
+        this.mission = null;
+        return;
+      } else if (call.kind === 'pap' && sh.papSys && this.papLevel < 3 && dxz(sh.papPos) < 3.0) {
+        const next = sh.papSys.tiers[this.papLevel + 1];
+        if (next && sh.points() >= next.cost) {
+          sh.spend(next.cost);
+          this.papLevel = next.tier;
+          this.damage = this.baseDamage * next.damageMult;
+          for (const tr of this.tracers) tr.m.material.color.setHex(next.tracerColor);
+          if (this.op.weapon) sh.papSys.applyCamoToWeapon(this.op.weapon, this.papLevel);
+          sh.announce(`ALIADO: ${next.name}`);
+          this.mission = null;
+          return;
+        }
+      }
+    }
     for (const d of sh.doors) {
       if (d.isOpen || dxz(d.position) >= 3.0) continue;
       if (sh.tryDoor(d)) { sh.announce(`ALIADO COMPROU ${d.label.toUpperCase()}`); return; }
@@ -373,7 +416,23 @@ export class Bot {
     } else {
       this.reviveT = 0;
       const threat = this._nearestThreat(ctx.zombies);
-      if (threat) {
+      this.missionT += dt;
+      if (this.mission && this.mission.type === 'call') {
+        const mp = this.mission.pos;
+        const dxz = Math.hypot(bp.x - mp.x, bp.z - mp.z);
+        if (this.missionT > 30 || dxz < (this.mission.target ? 2.3 : 1.6)) {
+          this.mission = null;
+          this.missionT = 0;
+          this.moveSpd = 0;
+        } else {
+          _aim.copy(mp);
+          if (this.mission.target) {
+            _v.subVectors(bp, mp); _v.y = 0;
+            if (_v.lengthSq() > 0.01) _aim.copy(mp).addScaledVector(_v.normalize(), 1.2);
+          }
+          this._navigate(dt, _aim, this.speed);
+        }
+      } else if (threat) {
         const zp = threat.root.position;
         const d = Math.hypot(zp.x - bp.x, zp.z - bp.z);
         if (d < 4.5) {
@@ -385,13 +444,7 @@ export class Bot {
           this.moveSpd = 0;
         }
       } else {
-        this.missionT += dt;
-        if (this.mission && this.mission.type === 'call') {
-          if (this.missionT > 30 || Math.hypot(bp.x - this.mission.pos.x, bp.z - this.mission.pos.z) < 1.6) {
-            this.mission = null;
-            this.missionT = 0;
-          }
-        } else if (!this.mission || this.missionT > 25 ||
+        if (!this.mission || this.missionT > 25 ||
             Math.hypot(bp.x - this.mission.pos.x, bp.z - this.mission.pos.z) < 1.7) {
           this.mission = this._pickMission(ctx);
           this.missionT = 0;

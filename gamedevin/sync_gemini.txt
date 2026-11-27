@@ -1,4 +1,4 @@
-SNAPSHOT DO PROJETO — 27/11/2026, 15:22:34
+SNAPSHOT DO PROJETO — 27/11/2026, 16:06:32
 
 # CONTEXTO ATUAL DO PROJETO (para o Gemini se situar)
 
@@ -3037,12 +3037,33 @@ export class ZombiesMapManager {
     moveDir.y = 0;
     if (moveDir.lengthSq() > 0.001) {
       moveDir.normalize();
-      zp.addScaledVector(moveDir, speed * dt);
-      zombie.root.rotation.y = Math.atan2(moveDir.x, moveDir.z);
+      if (zombie._detourT > 0) {
+        zombie._detourT -= dt;
+        zp.x += -moveDir.z * zombie._detourSign * speed * dt;
+        zp.z += moveDir.x * zombie._detourSign * speed * dt;
+        zombie.root.rotation.y = Math.atan2(-moveDir.z * zombie._detourSign, moveDir.x * zombie._detourSign);
+      } else {
+        zp.addScaledVector(moveDir, speed * dt);
+        zombie.root.rotation.y = Math.atan2(moveDir.x, moveDir.z);
+      }
     }
 
     // 3. Aplica colisão rígida contra TODAS as paredes, caixas e portões fechados!
     this.resolveCollisions(zp, 0.42);
+
+    // 4. Anti-travamento: janela de progresso — se em 0.6s o deslocamento líquido
+    // for <18% do esperado, entra em desvio tangencial pelo lado que mais
+    // aproxima do alvo (contorna a quina do obstáculo)
+    zombie._progT = (zombie._progT || 0) + dt;
+    if (zombie._progT > 0.6) {
+      const prog = Math.hypot(zp.x - (zombie._refX ?? zp.x), zp.z - (zombie._refZ ?? zp.z));
+      zombie._refX = zp.x; zombie._refZ = zp.z; zombie._progT = 0;
+      if (!(zombie._detourT > 0) && prog < speed * 0.18) {
+        zombie._detourT = 1.6;
+        const toPX = playerPos.x - zp.x, toPZ = playerPos.z - zp.z;
+        zombie._detourSign = (-moveDir.z * toPX + moveDir.x * toPZ) >= 0 ? 1 : -1;
+      }
+    }
   }
 
   _getNextZoneWaypoint(fromZone, toZone) {
@@ -7101,6 +7122,7 @@ window.__shoot = shoot;
 window.__player = player;
 window.__z = zombies;
 window.__pu = spawnPowerup;
+window.__map = map;
 window.__rayTest = () => {
   camera.getWorldDirection(_dir);
   raycaster.set(camera.getWorldPosition(new THREE.Vector3()), _dir);
@@ -7534,9 +7556,9 @@ function loop() {
       if (bot.status === 'ALIVE') toxicGas.update(dt, bot.root.position, d => bot.takeDamage(d, onBotDowned));
     }
 
-    // bleedout do aliado + ícone de revive com countdown
+    // bleedout do aliado + ícone de revive com countdown (congela durante o revive)
     if (bot && bot.status === 'DOWNED') {
-      bot.bleedT -= dt;
+      if (!(reviveNear && fHoldT >= 0)) bot.bleedT -= dt;
       if (bot.bleedT <= 0) { bot.die(); hud.announce('ALIADO MORTO', 2200); }
     }
     const allySec = bot && bot.status === 'DOWNED' ? Math.max(0, Math.ceil(bot.bleedT)) : -1;
@@ -7546,7 +7568,7 @@ function loop() {
 
     // sangramento do DOWNED + fim de jogo (squad wipe ou bleedout)
     if (player.status === 'DOWNED') {
-      player.bleedT -= dt;
+      if (!(bot && bot.reviving)) player.bleedT -= dt;
       if (player.bleedT <= 0 || !bot || bot.status !== 'ALIVE') {
         player.status = 'DEAD';
         document.exitPointerLock();

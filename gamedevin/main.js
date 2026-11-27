@@ -8,6 +8,7 @@ import { PERKS, applyPerk } from './js/perks.js';
 import { PackAPunchSystem } from './js/pap.js';
 import { ZombiesMapManager } from './js/map.js';
 import { playAK47Shot } from './js/ak47.js';
+import { createPlaguehound, ToxicGasManager } from './js/plaguehound.js';
 
 // ---------- cena (crepúsculo — vibe CoD Zombies) ----------
 const scene = new THREE.Scene();
@@ -103,18 +104,61 @@ let recoilPitch = 0, regenWait = 0, regenTick = 0;
 
 // ---------- zumbis / rounds ----------
 const zombies = [];
-let round = 0, toSpawn = 0, spawnTimer = 0, betweenT = 3;
+const toxicGas = new ToxicGasManager(scene);
+let round = 0, toSpawn = 0, spawnTimer = 0, betweenT = 3, dogRound = false;
+
+function hurtPlayer(dmg) {
+  player.hp -= dmg;
+  regenWait = 4; regenTick = 0;
+  hud.hp(player.hp, player.maxHp);
+  hud.damage();
+  if (player.hp <= 0) {
+    document.exitPointerLock();
+    hud.gameOver(round);
+  }
+}
 
 function startRound(n) {
   round = n;
-  toSpawn = 4 + n * 3;
+  dogRound = n >= 5 && n % 5 === 0;
+  toSpawn = dogRound ? 4 + Math.floor(n * 0.8) : 4 + n * 3;
   hud.round(n);
-  hud.announce(`ROUND ${n}`);
+  hud.announce(dogRound ? 'Horda de Cães Tóxicos!' : `ROUND ${n}`, dogRound ? 2200 : 1200);
 }
 function spawnZombie() {
   // nasce numa janela barricada aleatória das zonas destravadas
   const pts = map.getActiveSpawnPoints();
   const sp = pts[Math.floor(Math.random() * pts.length)];
+  const dogsAlive = zombies.filter(z => z.isDog && !z.dead).length;
+  if (dogRound || (round >= 6 && Math.random() < 0.18 && dogsAlive < 2)) {
+    const zombieHp = 60 + (round - 1) * 22;
+    const zombieSpeed = Math.min(2.0 + round * 0.28, 5.2);
+    const dog = createPlaguehound({
+      hp: Math.round(zombieHp * 0.55),
+      speed: zombieSpeed * 1.35,
+      damage: 20,
+      spawnWindow: sp.window,
+    });
+    dog.root.position.copy(sp.pos);
+    scene.add(dog.root);
+    dog.isClimbingWindow = false;
+    dog.climbProgress = 0;
+    dog.dead = false;
+    dog.hit = (dmg, isHead) => {
+      if (dog.dead) return null;
+      dog.hp -= isHead ? dmg * 2 : dmg;
+      if (dog.hp <= 0) {
+        dog.dead = true;
+        toxicGas.spawnCloud(dog.root.position, 2.4, 4.5);
+        scene.remove(dog.root);
+        if (dogRound && toSpawn <= 0 && zombies.every(z2 => z2.dead)) spawnPowerup(dog.root.position.clone(), 'ammo');
+        return 'kill';
+      }
+      return 'hit';
+    };
+    zombies.push(dog);
+    return;
+  }
   const z = new Zombie(scene, sp.pos, round);
   z.spawnWindow = sp.window;
   z.hasEnteredArena = false;
@@ -184,8 +228,8 @@ const puGeo = { ammo: new THREE.BoxGeometry(0.32, 0.2, 0.18), insta: new THREE.O
 const puMat = new THREE.MeshBasicMaterial({ color: 0x2bff5a, fog: false });
 const puGlowMat = new THREE.MeshBasicMaterial({ color: 0x2bff5a, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
 let instaT = -1;
-function spawnPowerup(pos) {
-  const kind = Math.random() < 0.5 ? 'ammo' : 'insta';
+function spawnPowerup(pos, forceKind) {
+  const kind = forceKind || (Math.random() < 0.5 ? 'ammo' : 'insta');
   const core = new THREE.Mesh(puGeo[kind], puMat);
   const glow = new THREE.Mesh(puGeo[kind], puGlowMat);
   glow.scale.setScalar(1.6);
@@ -266,11 +310,12 @@ if (location.search.includes('vm')) startEl.style.display = 'none';
 // debug: ?papnear teleporta pra frente da máquina; ?papup=N aplica N tiers na arma atual
 if (location.search.includes('papnear')) { map.unlockedZones.add('PAP_ROOM'); player.pos.set(0, 0, -15.2); player.yaw = 0; player.points = 50000; }
 window.__dbg = () => ({ pos: player.pos.toArray(), cam: camera.position.toArray(), hp: player.hp, hspd: Math.hypot(player.vel.x, player.vel.z), vely: player.vel.y, air: !player.onGround, takeoffMax: takeoffMaxSpeed, chain: jumpChain });
-window.__info = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geoms: renderer.info.memory.geometries, tex: renderer.info.memory.textures, progs: renderer.info.programs?.length, zombies: zombies.length });
+window.__info = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geoms: renderer.info.memory.geometries, tex: renderer.info.memory.textures, progs: renderer.info.programs?.length, zombies: zombies.length, dogs: zombies.filter(z => z.isDog && !z.dead).length, gas: toxicGas.clouds.length });
 window.__hurt = (n = 20) => { player.hp -= n; regenWait = 4; regenTick = 0; hud.hp(player.hp, player.maxHp); };
+window.__killDogs = () => zombies.filter(z => z.isDog && !z.dead).forEach(z => z.hit(9999, false));
 let pendingPap = parseInt((location.search.match(/papup=(\d)/) || [])[1] || '0', 10);
 startEl.addEventListener('click', () => {
-  if (player.hp <= 0) { location.reload(); return; }
+  if (player.hp <= 0) { toxicGas.clear(); location.reload(); return; }
   document.body.requestPointerLock();
 });
 document.addEventListener('pointerlockchange', () => {
@@ -611,22 +656,28 @@ function loop() {
     camera.fov += ((ads ? 56 : 75) - camera.fov) * Math.min(1, dt * 11);
     camera.updateProjectionMatrix();
 
-    // zumbis: mapa guia a navegação (janela → tábuas → zonas); Zombie cuida do ataque/animação
+    // zumbis/cães: mapa guia navegação (janela → tábuas → zonas); update cuida de ataque/animação
     for (let i = zombies.length - 1; i >= 0; i--) {
       const z = zombies[i];
       if (!z.dead) map.moveZombie(z, player.pos, z.speed, dt);
-      const alive = z.update(dt, player.pos, dmg => {
-        player.hp -= dmg;
-        regenWait = 4; regenTick = 0;
-        hud.hp(player.hp, player.maxHp);
-        hud.damage();
-        if (player.hp <= 0) {
-          document.exitPointerLock();
-          hud.gameOver(round);
+      let alive;
+      if (z.isDog) {
+        alive = !z.dead;
+        if (alive) {
+          z.updateAnimation(dt, true);
+          const dxd = player.pos.x - z.root.position.x, dzd = player.pos.z - z.root.position.z;
+          const dd = Math.hypot(dxd, dzd), ddy = Math.abs(player.pos.y - z.root.position.y);
+          if (z.hasEnteredArena && dd < 1.45 && ddy < 1.35) {
+            z.attackCooldown -= dt;
+            if (z.attackCooldown <= 0) { z.attackCooldown = 0.9; z.triggerAttack(); hurtPlayer(z.damage); }
+          }
         }
-      });
+      } else {
+        alive = z.update(dt, player.pos, hurtPlayer);
+      }
       if (!alive) zombies.splice(i, 1);
     }
+    toxicGas.update(dt, player.pos, hurtPlayer);
 
     // regen de vida: após 4s sem dano, recupera +10 a cada 0.9s
     if (player.hp < player.maxHp) {
@@ -715,7 +766,7 @@ createViewModel(camera).then(v => {
   hud.points(player.points);
   hud.hp(player.hp, player.maxHp);
   hud.ammo(weapons[current].mag, weapons[current].reserve, weapons[current].name);
-  startRound(1);
+  startRound(parseInt((location.search.match(/round=(\d+)/) || [])[1] || '1', 10));
 });
 
 addEventListener('resize', () => {

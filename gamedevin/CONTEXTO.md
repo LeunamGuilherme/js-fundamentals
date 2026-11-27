@@ -55,6 +55,10 @@ Regra do projeto: arma nova implementada vira a arma inicial (facilita testar).
 3. Anti-bunny-hop implementado
 4. OLYMPIA v2 (js/olympia.js) substitui o modelo antigo em caixas
 5. Limpeza: pistola.json (3.1MB órfão), PNGs de teste, scripts one-off removidos
+6. Plaguehound (js/plaguehound.js): cães tóxicos — rounds %5===0 = horda all-dog
+   (announce próprio + Max Ammo no último kill); rounds >=6 misturam 18%/spawn (máx 2).
+   Morte solta nuvem de gás (ToxicGasManager, 4dmg/0.5s, raio 2.4, 4.5s).
+   dog.hit segue contrato Zombie ('kill'/'hit'); inimigos dividem o array `zombies`.
 
 ## Specs em STANDBY (não implementar sem ordem expressa)
 - `docs/especifica_o_bot_telemetria_e_revive.md` — bot aliado por behavioral cloning:

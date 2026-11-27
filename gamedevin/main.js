@@ -32,48 +32,55 @@ scene.add(sun);
 const map = new ZombiesMapManager(scene);
 const obstacles = []; // AABBs extras {min:Vector3,max:Vector3} — mobília fora do manager
 
+// postes decorativos (emissivos — sem luz real, economiza fps)
+for (const [x, z, c] of [[-16, -16, 0xffd090], [16, 16, 0x90c0ff], [-16, 16, 0xff9090], [16, -16, 0x90ffb0], [0, 0, 0xffe0b0]]) {
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 4.6, 8),
+    new THREE.MeshStandardMaterial({ color: 0x444444 }));
+  pole.position.set(x, 2.3, z);
+  scene.add(pole);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8),
+    new THREE.MeshBasicMaterial({ color: c }));
+  bulb.position.set(x, 4.4, z);
+  scene.add(bulb);
+}
+
 // ---------- compras ----------
-// caixa misteriosa na âncora da calçada oeste
+// caixa misteriosa na âncora do pátio central (COURTYARD)
 const mbox = makeMysteryBox(scene, {
-  pos: [map.anchors.mysteryBox.x, 0.08, map.anchors.mysteryBox.z],
-  price: 950,
+  pos: [map.anchors.mysteryBox.x, 0, map.anchors.mysteryBox.z], price: 950,
   items: [
     { id: 'shotgun', name: 'OLYMPIA' },
     { id: 'xm4', name: 'XM4' },
     { id: 'mp5', name: 'MP5 SD' },
     { id: 'ffar', name: 'FFAR 1' },
+    { id: 'ak47', name: 'AK-47' },
     { id: 'pistol', name: 'GLOCK 19X' },
   ],
 });
-obstacles.push({
-  min: new THREE.Vector3(map.anchors.mysteryBox.x - 0.5, 0, map.anchors.mysteryBox.z - 0.9),
-  max: new THREE.Vector3(map.anchors.mysteryBox.x + 0.5, 0.95, map.anchors.mysteryBox.z + 0.9),
-});
-
-// Perks provisórios na calçada (serão movidos para Delegacia / Farmácia / Casas depois)
+obstacles.push({ min: new THREE.Vector3(13.1, 0, -2.5), max: new THREE.Vector3(14.9, 0.95, -1.5) });
 const perkMachines = [
-  makePerkMachine(scene, { pos: [6.4, 1.23, 4], rotY: -Math.PI / 2, id: 'jugg', ...PERKS.jugg }),
-  makePerkMachine(scene, { pos: [-6.4, 1.23, -6], rotY: Math.PI / 2, id: 'cola', ...PERKS.cola }),
-  makePerkMachine(scene, { pos: [6.4, 1.23, -26], rotY: -Math.PI / 2, id: 'tap', ...PERKS.tap }),
+  makePerkMachine(scene, { pos: [21.4, 1.15, -7], rotY: -Math.PI / 2, id: 'jugg', ...PERKS.jugg }),
+  makePerkMachine(scene, { pos: [21.4, 1.15, 3], rotY: -Math.PI / 2, id: 'cola', ...PERKS.cola }),
+  makePerkMachine(scene, { pos: [-21.4, 1.15, 0], rotY: Math.PI / 2, id: 'tap', ...PERKS.tap }),
 ];
 
-// Pack-a-Punch: STANDBY — sistema carregado, máquina fora da cena (âncora 0,-50,0)
+// Pack-a-Punch: plataforma elevada na câmara PAP_ROOM
 const papSys = new PackAPunchSystem();
 const papMachine = papSys.createMachine();
 papMachine.position.copy(map.anchors.packAPunch);
+scene.add(papMachine);
+obstacles.push({ min: new THREE.Vector3(-1.2, 0, -19.2), max: new THREE.Vector3(1.2, 2.4, -16.8) });
 
 // ---------- jogador ----------
 const player = {
-  pos: map.anchors.playerSpawn.clone(), // 2º andar da Casa Spawn
+  pos: new THREE.Vector3(map.anchors.playerSpawn.x, 0, map.anchors.playerSpawn.z),
   vel: new THREE.Vector3(),
-  yaw: map.anchors.playerSpawnYaw || 0, // olhando direto p/ o armário
-  pitch: -0.08,
+  yaw: 0, pitch: 0,
   hp: 100, maxHp: 100,
-  points: 0,
+  points: 500,
   radius: 0.45,
   crouch: false, sprinting: false, onGround: true,
   perks: new Set(),
-  inventory: new Set(), // ferramentas/chaves (ex: 'crowbar')
 };
 
 // ---------- armas ----------
@@ -104,7 +111,7 @@ pump.events.ammo = (m, r) => {
 // ids dos wall buys do mapa -> armas internas
 const buyToWeapon = { olympia: 'shotgun', mp5: 'mp5', xm4: 'xm4', ffar1: 'ffar', ak47: 'ak47' };
 const weaponSlots = { Digit1: 'pistol', Digit2: 'mp5', Digit3: 'shotgun', Digit4: 'ffar', Digit5: 'xm4', Digit6: 'ak47', Digit7: 'pump' };
-// M1887 é a arma principal do teste atual — Glock segue no armário como secundária
+// M1887 é a arma principal do teste atual (convenção: arma nova vira inicial)
 let current = 'pump';
 let owned = new Set(['pump']);
 let fireTimer = 0, mouseDown = false, ads = false, triggerFree = true;
@@ -210,9 +217,9 @@ function collectPowerup(kind) {
   if (kind === 'ammo') {
     for (const w of Object.values(weapons)) { w.mag = w.magSize; w.reserve = w.reserveMax; }
     pump.mag = weapons.pump.mag; pump.reserve = weapons.pump.reserve; // sincroniza munição interna do modelo
-    if (current) hud.ammo(weapons[current].mag, weapons[current].reserve);
+    hud.ammo(weapons[current].mag, weapons[current].reserve);
     hud.announce('MUNIÇÃO MÁXIMA', 1200);
-  } else if (kind === 'insta') {
+  } else {
     instaT = 20;
     hud.announce('INSTA-KILL', 1200);
   }
@@ -278,8 +285,9 @@ addEventListener('mousemove', e => {
 const startEl = document.getElementById('start');
 if (location.search.includes('vm')) startEl.style.display = 'none';
 // debug: ?papnear teleporta pra frente da máquina; ?papup=N aplica N tiers na arma atual
-if (location.search.includes('papnear')) { player.pos.set(0, 0, -13.5); player.yaw = 0; player.points = 50000; }
+if (location.search.includes('papnear')) { map.unlockedZones.add('PAP_ROOM'); player.pos.set(0, 0, -15.2); player.yaw = 0; player.points = 50000; }
 window.__dbg = () => ({ pos: player.pos.toArray(), cam: camera.position.toArray(), hp: player.hp });
+window.__info = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geoms: renderer.info.memory.geometries, tex: renderer.info.memory.textures, progs: renderer.info.programs?.length, zombies: zombies.length });
 window.__hurt = (n = 20) => { player.hp -= n; regenWait = 4; regenTick = 0; hud.hp(player.hp, player.maxHp); };
 let pendingPap = parseInt((location.search.match(/papup=(\d)/) || [])[1] || '0', 10);
 startEl.addEventListener('click', () => {
@@ -324,53 +332,6 @@ function tryReload() {
 }
 
 function tryBuy(ammoOnly) {
-  // itens de loot físico do mapa (armas, ferramentas, medkits, munição)
-  for (const item of map.lootItems) {
-    if (item.collected) continue;
-    if (camera.position.distanceTo(item.position) < 2.4) {
-      if (item.type === 'ammo' && !owned.has('pistol')) {
-        hud.announce('REQUER GLOCK 19X (9MM)', 900);
-        return;
-      }
-      item.collected = true;
-      if (item.mesh) item.mesh.visible = false;
-
-      if (item.type === 'weapon') {
-        owned.add(item.weaponId);
-        current = item.weaponId;
-        const w = weapons[current];
-        vm.setWeapon(w.vm === 'pump' ? null : w.vm);
-        pump.group.visible = w.vm === 'pump';
-        hud.ammo(w.mag, w.reserve, w.name);
-        hud.announce(w.name, 900);
-        sfx('x16_rack.wav', 0.85);
-      } else if (item.type === 'tool') {
-        player.inventory.add(item.toolId);
-        hud.announce('PÉ DE CABRA COLETADO', 1000);
-        beep(480, 0.08, 0.06, 'triangle');
-      } else if (item.type === 'medkit') {
-        player.hp = Math.min(player.maxHp, player.hp + item.heal);
-        hud.hp(player.hp, player.maxHp);
-        hud.announce('VIDA RECUPERADA', 900);
-      } else if (item.type === 'ammo' && owned.has('pistol')) {
-        weapons.pistol.reserve = Math.min(weapons.pistol.reserveMax, weapons.pistol.reserve + item.amount);
-        if (current === 'pistol') hud.ammo(weapons.pistol.mag, weapons.pistol.reserve);
-        hud.announce(`+${item.amount} MUNIÇÃO 9MM`, 900);
-      }
-      return;
-    }
-  }
-
-  for (const d of map.doors) {
-    if (d.isOpen || player.pos.distanceTo(d.position) >= 2.8) continue;
-    if (map.tryOpenDoor(d, player.inventory, () => {
-      hud.announce('PORTA ARROMBADA', 1000);
-      beep(260, 0.14, 0.07, 'sawtooth');
-    })) {
-      return;
-    }
-  }
-
   // caixa misteriosa: abre (950) ou pega a arma sorteada
   if (mbox.group.position.distanceTo(player.pos) < 3.2) {
     if (mbox.state === 'offer') {
@@ -395,8 +356,8 @@ function tryBuy(ammoOnly) {
     }
     return;
   }
-  // pack-a-punch: aplica o próximo tier na arma atual (STANDBY: máquina fora da cena)
-  if (current && papMachine.position.distanceTo(player.pos) < 3.0) {
+  // pack-a-punch: aplica o próximo tier na arma atual
+  if (papMachine.position.distanceTo(player.pos) < 3.0) {
     const w = weapons[current];
     const next = papSys.tiers[(w.papLevel || 0) + 1];
     if (next && player.points >= next.cost && vm) {
@@ -407,6 +368,18 @@ function tryBuy(ammoOnly) {
       hud.points(player.points);
       hud.ammo(w.mag, w.reserve, w.name);
       hud.announce(next.name, 1200);
+    }
+    return;
+  }
+  // portas compráveis do mapa (destravam zonas + novos spawns)
+  for (const d of map.doors) {
+    if (d.isOpen || player.pos.distanceTo(d.position) >= 3.2) continue;
+    if (map.tryOpenDoor(d, player.points, cost => {
+      player.points -= cost;
+      hud.points(player.points);
+    })) {
+      hud.announce(d.label.toUpperCase(), 1200);
+      beep(300, 0.1, 0.05, 'triangle');
     }
     return;
   }
@@ -457,7 +430,7 @@ function tryBuy(ammoOnly) {
       applyPerk(pm.id, player, weapons);
       hud.points(player.points);
       hud.perk(pm.icon, pm.color);
-      if (current) hud.ammo(weapons[current].mag, weapons[current].reserve);
+      hud.ammo(weapons[current].mag, weapons[current].reserve);
       hud.announce(pm.name.toUpperCase(), 900);
     }
     return;
@@ -561,8 +534,8 @@ let fpsAcc = 0, fpsN = 0, fpsT = 0;
 
 function collide() {
   const r = player.radius;
-  player.pos.x = Math.max(-24, Math.min(24, player.pos.x));
-  player.pos.z = Math.max(-42, Math.min(32, player.pos.z));
+  player.pos.x = Math.max(-21.4, Math.min(21.4, player.pos.x));
+  player.pos.z = Math.max(-21.4, Math.min(21.4, player.pos.z));
   map.resolveCollisions(player.pos, r);
   for (const o of obstacles) {
     const nx = Math.max(o.min.x, Math.min(o.max.x, player.pos.x));
@@ -603,16 +576,11 @@ function loop() {
     if (mv.lengthSq() > 0) mv.normalize().multiplyScalar(spd);
     player.pos.addScaledVector(mv, dt);
 
-    // pulo + gravidade (chão varia: térreo 0, escada rampa, 2º andar 3.40)
-    const groundY = map.getFloorHeight(player.pos);
+    // pulo + gravidade
     if (keys['Space'] && player.onGround) { player.vel.y = 4.6; player.onGround = false; }
     player.vel.y -= 12 * dt;
     player.pos.y += player.vel.y * dt;
-    if (player.pos.y <= groundY) {
-      player.pos.y = groundY;
-      player.vel.y = 0;
-      player.onGround = true;
-    }
+    if (player.pos.y <= 0) { player.pos.y = 0; player.vel.y = 0; player.onGround = true; }
 
     collide();
 
@@ -632,22 +600,6 @@ function loop() {
 
     // prompts
     let promptText = null;
-    for (const item of map.lootItems) {
-      if (!item.collected && camera.position.distanceTo(item.position) < 2.4) {
-        promptText = item.prompt;
-        break;
-      }
-    }
-    if (!promptText) {
-      for (const d of map.doors) {
-        if (!d.isOpen && player.pos.distanceTo(d.position) < 2.8) {
-          promptText = player.inventory.has(d.requiresItem)
-            ? `[F] ${d.label}`
-            : 'Porta trancada — Procure o Pé de Cabra na cozinha';
-          break;
-        }
-      }
-    }
     // caixa misteriosa: só quando o jogador olha pra ela de perto
     _v1.subVectors(mbox.group.position, camera.position);
     const mboxDist = _v1.length();
@@ -659,6 +611,12 @@ function loop() {
           : mbox.state === 'cycle' ? 'Caixa girando...'
           : mbox.state === 'cool' ? null
           : `[F] Caixa Misteriosa — ${mbox.price} pts`;
+      }
+    }
+    if (!promptText) for (const d of map.doors) {
+      if (!d.isOpen && player.pos.distanceTo(d.position) < 3.2) {
+        promptText = `[F] ${d.label} — ${d.cost} pts`;
+        break;
       }
     }
     if (!promptText) for (const win of map.windows) {
@@ -678,7 +636,11 @@ function loop() {
     }
     if (!promptText) for (const pm of perkMachines)
       promptText = promptText || pm.prompt(player.pos, player.perks.has(pm.id));
-    // Pack-a-Punch: STANDBY — sem prompt até a máquina entrar na cena
+    if (!promptText && papMachine.position.distanceTo(player.pos) < 3.0) {
+      const w = weapons[current];
+      const t = papSys.tiers[(w.papLevel || 0) + 1];
+      promptText = t ? `[F] ${t.name} — ${t.cost} pts` : 'PACK-A-PUNCH — NÍVEL MÁX';
+    }
     hud.prompt(promptText);
 
     // câmera
@@ -784,7 +746,7 @@ function loop() {
 createViewModel(camera).then(v => {
   vm = v;
   const startIsPump = current === 'pump';
-  vm.setWeapon(current && !startIsPump ? weapons[current].vm : null);
+  vm.setWeapon(startIsPump ? null : weapons[current].vm);
   pump.group.visible = startIsPump;
   if (location.search.includes('ak')) {
     owned.add('ak47'); current = 'ak47';
@@ -792,7 +754,7 @@ createViewModel(camera).then(v => {
     pump.group.visible = false;
     hud.ammo(weapons.ak47.mag, weapons.ak47.reserve, weapons.ak47.name);
   }
-  while (pendingPap-- > 0 && current) {
+  while (pendingPap-- > 0) {
     const w = weapons[current];
     papSys.upgradeWeapon(w);
     papSys.applyCamoToWeapon(vm.group, w.papLevel);
@@ -800,7 +762,7 @@ createViewModel(camera).then(v => {
   }
   hud.points(player.points);
   hud.hp(player.hp, player.maxHp);
-  if (current) hud.ammo(weapons[current].mag, weapons[current].reserve, weapons[current].name);
+  hud.ammo(weapons[current].mag, weapons[current].reserve, weapons[current].name);
   startRound(1);
 });
 

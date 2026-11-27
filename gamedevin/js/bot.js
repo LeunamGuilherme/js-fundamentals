@@ -82,6 +82,11 @@ export class Bot {
     this.setWeapon('pistol');
   }
 
+  callTo(pos) {
+    this.mission = { type: 'call', pos: pos.clone ? pos.clone() : pos };
+    this.missionT = 0;
+  }
+
   setWeapon(id) {
     const def = GUN_DEFS[id];
     if (!def) return;
@@ -381,7 +386,12 @@ export class Bot {
         }
       } else {
         this.missionT += dt;
-        if (!this.mission || this.missionT > 25 ||
+        if (this.mission && this.mission.type === 'call') {
+          if (this.missionT > 30 || Math.hypot(bp.x - this.mission.pos.x, bp.z - this.mission.pos.z) < 1.6) {
+            this.mission = null;
+            this.missionT = 0;
+          }
+        } else if (!this.mission || this.missionT > 25 ||
             Math.hypot(bp.x - this.mission.pos.x, bp.z - this.mission.pos.z) < 1.7) {
           this.mission = this._pickMission(ctx);
           this.missionT = 0;

@@ -282,6 +282,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Space' && !e.repeat && (document.pointerLockElement || location.search.includes('vm'))) jumpPressed = true;
   if (e.code === 'KeyR') tryReload();
   if (e.code === 'KeyX') vm && vm.inspect();
+  if (e.code === 'KeyV') callBot();
   const slot = weaponSlots[e.code];
   if (slot && owned.has(slot) && player.status === 'ALIVE') switchWeapon(slot);
 });
@@ -368,6 +369,42 @@ document.addEventListener('pointerlockchange', () => {
 let fHoldT = -1, fUsed = false, reviveNear = false, lastAllySec = -1, lastBotHp = -2;
 addEventListener('keydown', e => { if (e.code === 'KeyF' && fHoldT < 0) { fHoldT = 0; fUsed = false; } });
 addEventListener('keyup', e => { if (e.code === 'KeyF') { if (!fUsed && fHoldT >= 0 && fHoldT < 0.55 && !reviveNear) tryBuy(false); fHoldT = -1; } });
+
+const _callDir = new THREE.Vector3(), _callTo = new THREE.Vector3(), _callOrg = new THREE.Vector3();
+function callBot() {
+  if (!bot || bot.status !== 'ALIVE' || player.status !== 'ALIVE') return;
+  const cp = Math.cos(player.pitch);
+  _callDir.set(-Math.sin(player.yaw) * cp, Math.sin(player.pitch), -Math.cos(player.yaw) * cp);
+  _callOrg.set(player.pos.x, player.pos.y + 1.55, player.pos.z);
+  let best = null, bestAng = 0.16;
+  const consider = (pos, label) => {
+    _callTo.copy(pos).sub(_callOrg);
+    const dist = _callTo.length();
+    if (dist < 1.5 || dist > 32) return;
+    _callTo.normalize();
+    const ang = _callDir.angleTo(_callTo);
+    if (ang < bestAng) { bestAng = ang; best = { pos, label }; }
+  };
+  for (const d of map.doors) if (!d.isOpen) consider(d.position, d.label);
+  for (const wb of map.wallBuys) consider(wb.position, wb.weaponName);
+  for (const pm of perkMachines) consider(pm.group.position, pm.name);
+  consider(papMachine.position, 'PACK-A-PUNCH');
+  if (best) {
+    bot.callTo(best.pos);
+    hud.announce(`ALIADO: A CAMINHO — ${String(best.label).toUpperCase()}`, 1500);
+    return;
+  }
+  raycaster.set(_callOrg, _callDir);
+  let spot = null;
+  for (const h of raycaster.intersectObjects([map.mapGroup], true)) {
+    if (h.object.visible) { spot = h.point.clone(); break; }
+  }
+  if (spot) {
+    spot.y = 0;
+    bot.callTo(spot);
+    hud.announce('ALIADO: A CAMINHO', 1400);
+  }
+}
 
 function tryReload() {
   const w = weapons[current];

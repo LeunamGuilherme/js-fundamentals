@@ -1361,6 +1361,10 @@ export async function createViewModel(camera) {
     get group() { return MODELS[st.weapon].group; },
 
     setWeapon(name) {
+      if (!name || !MODELS[name]) { // desarmado: esconde todos os modelos
+        for (const m of Object.values(MODELS)) m.group.visible = false;
+        return;
+      }
       st.weapon = name;
       for (const [k, m] of Object.entries(MODELS)) m.group.visible = k === name;
       if (MODELS[name].ownAnims) MODELS[name].group.triggerEquip();

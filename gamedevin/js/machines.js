@@ -68,48 +68,6 @@ function chalkText(x, w, h, line1, line2, color) {
   x.fillText(line2, w / 2, h * 0.96);
 }
 
-// parede de compra: quad na parede com giz + brilho
-export function makeWallBuy(scene, { pos, rotY = 0, kind, name, price, ammoPrice, glow }) {
-  const group = new THREE.Group();
-  group.position.set(...pos);
-  group.rotation.y = rotY;
-
-  // parede atrás
-  const wall = new THREE.Mesh(
-    new THREE.BoxGeometry(4.2, 2.8, 0.25),
-    new THREE.MeshStandardMaterial({ color: 0x2e2a26, roughness: 0.95 })
-  );
-  wall.position.z = -0.15;
-  group.add(wall);
-
-  const tex = chalkCanvas((x, w, h) => {
-    chalkGun(x, w, h * 0.68, kind);
-    x.save(); x.translate(0, 0);
-    chalkText(x, w, h, name, `${price} pts`, glow);
-    x.restore();
-  });
-  const board = new THREE.Mesh(
-    new THREE.PlaneGeometry(3.8, 2.1),
-    new THREE.MeshBasicMaterial({ map: tex, transparent: true })
-  );
-  board.position.set(0, 0.35, 0.02);
-  group.add(board);
-
-  const light = new THREE.PointLight(glow, 1.6, 6, 2);
-  light.position.set(0, 0.5, 0.8);
-  group.add(light);
-
-  scene.add(group);
-  return {
-    group, kind, name, price, ammoPrice,
-    // chamado quando jogador perto — retorna texto do prompt ou null
-    prompt(playerPos) {
-      const d = group.position.distanceTo(playerPos);
-      return d < 2.6 ? `[F] Comprar ${name} — ${price} pts\n[F segurar] munição — ${ammoPrice} pts` : null;
-    },
-  };
-}
-
 // máquina de perk (estilo vending)
 export function makePerkMachine(scene, { pos, rotY = 0, id, name, price, color, icon }) {
   const group = new THREE.Group();

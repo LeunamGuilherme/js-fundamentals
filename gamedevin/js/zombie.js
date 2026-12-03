@@ -117,9 +117,16 @@ export class Zombie {
     const dir = new THREE.Vector3().subVectors(playerPos, this.root.position);
     dir.y = 0;
     const dist = dir.length();
+
     if (this.hasEnteredArena && dist > 0.01) {
-      dir.normalize();
-      this.root.rotation.y = Math.atan2(dir.x, dir.z);
+      const aimYaw = Math.atan2(dir.x, dir.z);
+      const useAimYaw = dist <= 2.2 || !(this._detourT > 0);
+      const targetYaw = useAimYaw ? aimYaw : (this._moveYaw ?? aimYaw);
+
+      let diff = targetYaw - this.root.rotation.y;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      this.root.rotation.y += diff * Math.min(1, dt * 12);
     }
 
     // ataca só depois de pular a janela e estar em alcance 3D (movimento é do map.moveZombie)

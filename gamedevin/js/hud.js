@@ -30,6 +30,11 @@ export const hud = {
     $('bothp').textContent = Math.ceil(hp);
     if (pts != null) $('botpts').textContent = pts;
   },
+  botPerks(perks) {
+    const el = $('botperks');
+    if (!el) return;
+    el.innerHTML = perks.map(p => `<span class="botperk" style="color:${p.color}" title="${p.name}">${p.icon}</span>`).join('');
+  },
   allyDown(secs) {
     const d = $('allydown');
     if (!d) return;
@@ -62,13 +67,18 @@ export const hud = {
     clearTimeout(d._t);
     d._t = setTimeout(() => d.style.opacity = 0, 300);
   },
-  perk(icon, color) {
+  perk(icon, color, id) {
     const d = document.createElement('div');
     d.className = 'perk';
     d.textContent = icon;
     d.style.borderColor = color;
     d.style.color = color;
+    if (id) d.dataset.pid = id;
     $('perks').appendChild(d);
+  },
+  removePerk(id) {
+    const el = $('perks').querySelector(`[data-pid="${id}"]`);
+    if (el) el.remove();
   },
   gameOver(round) {
     const s = $('start');

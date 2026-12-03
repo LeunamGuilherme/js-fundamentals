@@ -10,3 +10,6 @@
 - Direção atual: **sobrevivência tática realista** — sem compra de portas com pontos, sem wall buys/caixa no design final; loot físico nos prédios; portas ≥1.6m, corredores ≥2.5m (preparação p/ IA aliada na Cidade 2)
 - `AudioContext` **sempre compartilhado** por módulo (criar um por som crashava a aba ~20s)
 - O repo git está em `C:\Users\Usuário` — **nunca** usar `git add -A`; adicionar arquivos por nome
+
+- Botao SALVAR do lab (`lab/chars.html`) precisa do `node _save_server.cjs` rodando (porta 8322) — grava `lab/charmods.json` e regenera `js/charmods.js` (importado por `bandido_mode.js`)
+- Pecas custom do lab de personagens: `_custom` em charOpts — `{id,type,parent,pos,rot,scl,color}`, meshes `CX_*` criados por `applyCustomParts` no `bandido_mode.js`

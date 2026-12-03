@@ -3,6 +3,13 @@
 import * as THREE from 'three';
 import { createAK47Viewmodel, AK47_CONFIG } from './ak47.js';
 import { createOlympiaViewmodel, OLYMPIA_CONFIG } from './olympia.js';
+import { createFlipKnifeViewmodel, FLIP_KNIFE_CONFIG } from './flipknife.js';
+import { createM4A1Viewmodel, M4A1_CONFIG } from './m4a1.js';
+import { createRPDViewmodel, RPD_CONFIG } from './rpd.js';
+import { createKrig6Viewmodel, KRIG6_CONFIG } from './krig6.js';
+import { createM1911Viewmodel, M1911_CONFIG } from './m1911.js';
+import { createPerkCan } from './perkcan.js';
+import { equippedSkin } from './skins.js';
 
 const PALETTE = {
   slide_black: 0x1b1d20, ridge: 0x3d4146, frame_fde: 0xa68f68, frame_dark: 0x8e7952,
@@ -46,7 +53,7 @@ function grp(...children) { const g = new THREE.Group(); children.forEach(c => g
 
 // ---------- braços/mãos táticas MW2019: pele realista + mangas verde-oliva ----------
 // pele com variação térmica, poros e vincos de nós de dedo
-function createRealisticSkinTexture() {
+export function createRealisticSkinTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 128;
   const x = c.getContext('2d');
   const grad = x.createLinearGradient(0, 0, 128, 128);
@@ -64,7 +71,7 @@ function createRealisticSkinTexture() {
 }
 
 // tecido militar ripstop com dobras
-function createTacticalSleeveTexture() {
+export function createTacticalSleeveTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 128;
   const x = c.getContext('2d');
   x.fillStyle = '#3f4d3c'; x.fillRect(0, 0, 128, 128);
@@ -84,7 +91,7 @@ function createTacticalSleeveTexture() {
 }
 
 // antebraço com punho de pele + punho de jaqueta dobrado (origem pulso, +Y → cotovelo)
-function createSleevedForearm(skinMat, sleeveMat) {
+export function createSleevedForearm(skinMat, sleeveMat) {
   const group = new THREE.Group();
   const wristGeo = new THREE.LatheGeometry([
     new THREE.Vector2(0.022, 0.0), new THREE.Vector2(0.025, 0.025),
@@ -126,7 +133,7 @@ function connectForearm(forearm, wristPos, elbowPos) {
 }
 
 // dedo curvo contínuo (TubeGeometry + pontas arredondadas) pra abraçar a empunhadura
-function createCurvedFingerTube(pointsArray, radius, material) {
+export function createCurvedFingerTube(pointsArray, radius, material) {
   const curve = new THREE.CatmullRomCurve3(pointsArray);
   const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, radius, 8, false), material);
   const startCap = new THREE.Mesh(new THREE.SphereGeometry(radius, 8, 6), material);
@@ -291,18 +298,30 @@ function createTacticalArms() {
     rifleHands.updateOffsets(pos, rifleHands.rightHand.position);
   };
 
+  // idem p/ a direita (alavanca de manejo da RPD é do lado direito)
+  armsGroup.moveRightHand = function (pos) {
+    rifleHands.updateOffsets(rifleHands.leftHand.position, pos);
+  };
+
   armsGroup.applyWeaponPose = function (cfg) {
     const isPistol = cfg && cfg.category === 'PISTOL';
     pistolHands.visible = isPistol;
     rifleHands.visible = !isPistol;
     if (!isPistol && cfg) {
-      if (cfg.leftElbow) rifleHands.elbowL.copy(cfg.leftElbow);
+      if (cfg.leftElbow) { rifleHands.elbowL.copy(cfg.leftElbow); rifleHands.elbowLBase = cfg.leftElbow.clone(); }
       if (cfg.rightElbow) rifleHands.elbowR.copy(cfg.rightElbow);
       rifleHands.updateOffsets(
         cfg.leftHandOffset || new THREE.Vector3(-0.02, -0.014, -0.16),
         cfg.rightHandOffset || new THREE.Vector3(0.012, -0.062, 0.115)
       );
     }
+  };
+
+  armsGroup.setAimDrop = function (a) {
+    const b = rifleHands.elbowLBase;
+    if (!b) return;
+    rifleHands.elbowL.set(b.x - 0.025 * (1 - a), b.y - (0.045 - a * 0.035), b.z);
+    rifleHands.updateOffsets(rifleHands.leftHand.position, rifleHands.rightHand.position);
   };
 
   // Pack-a-Punch não deve pintar pele/manga — marca o grupo inteiro
@@ -381,27 +400,6 @@ class ViewmodelPhysics {
 }
 
 // ---------- SMG silenciada voxel/PS1 ----------
-// textura camo digital grayscale procedural (64x64, pixels nítidos)
-function camoTexture(shades, size = 64, cell = 4) {
-  const c = document.createElement('canvas'); c.width = c.height = size;
-  const x = c.getContext('2d');
-  x.fillStyle = shades[1]; x.fillRect(0, 0, size, size);
-  for (let i = 0; i < 800; i++) {
-    x.fillStyle = shades[(Math.random() * shades.length) | 0];
-    x.fillRect(
-      ((Math.random() * size / cell) | 0) * cell,
-      ((Math.random() * size / cell) | 0) * cell,
-      cell * (1 + ((Math.random() * 3) | 0)),
-      cell * (1 + ((Math.random() * 2) | 0))
-    );
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.magFilter = THREE.NearestFilter;
-  t.minFilter = THREE.NearestFilter;
-  t.generateMipmaps = false;
-  return t;
-}
-
 // receiver/handguard: linhas de estamparia, pinos e desgaste de borda
 function mp5BodyTexture() {
   const c = document.createElement('canvas'); c.width = 256; c.height = 128;
@@ -698,30 +696,8 @@ export function buildMp5() {
 }
 
 // ---------- Olympia: over-under double-barrel ----------
-function woodTexture() {
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const x = c.getContext('2d');
-  x.fillStyle = '#5c2c16'; x.fillRect(0, 0, 128, 128);
-  for (let i = 0; i < 60; i++) {
-    x.strokeStyle = `rgba(${30 + (Math.random() * 40 | 0)},${12 + (Math.random() * 18 | 0)},${5 + (Math.random() * 10 | 0)},${0.25 + Math.random() * 0.3})`;
-    x.lineWidth = 0.8 + Math.random() * 2;
-    x.beginPath();
-    const y = Math.random() * 128;
-    x.moveTo(0, y);
-    for (let px = 0; px <= 128; px += 16) x.lineTo(px, y + Math.sin(px * 0.15 + i) * 2.5);
-    x.stroke();
-  }
-  for (let i = 0; i < 250; i++) {
-    x.fillStyle = `rgba(0,0,0,${Math.random() * 0.12})`;
-    x.fillRect(Math.random() * 128, Math.random() * 128, 1.5, 1.5);
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
-}
-
-function buildOlympia() {
-  const g = createOlympiaViewmodel();
+export function buildOlympia(skin) {
+  const g = createOlympiaViewmodel(skin === 'default' ? undefined : skin);
   const anchors = {
     leftHandTarget: { pos: OLYMPIA_CONFIG.leftHandOffset },
     rightHandTarget: { pos: OLYMPIA_CONFIG.rightHandOffset },
@@ -759,86 +735,335 @@ function ribbedHandguardTexture() {
   t.repeat.set(1, 2);
   return t;
 }
+// XM4 — texturas procedurais (desgaste de metal, tecido, marcações, mag, birdcage)
+function xm4MetalTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d');
+  x.fillStyle = '#26292a'; x.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 900; i++) {
+    const v = 30 + Math.random() * 26;
+    x.fillStyle = `rgba(${v},${v + 2},${v + 1},0.5)`;
+    x.fillRect(Math.random() * 128, Math.random() * 128, 1.5, 1.5);
+  }
+  x.strokeStyle = 'rgba(140,150,150,0.16)';
+  for (let i = 0; i < 26; i++) {
+    x.lineWidth = Math.random() * 1.2;
+    x.beginPath();
+    const sx = Math.random() * 128, sy = Math.random() * 128;
+    x.moveTo(sx, sy);
+    x.lineTo(sx + (Math.random() - 0.5) * 46, sy + (Math.random() - 0.5) * 18);
+    x.stroke();
+  }
+  x.fillStyle = 'rgba(160,165,158,0.08)';
+  for (let i = 0; i < 12; i++) x.fillRect(Math.random() * 128, 0, 1.5, 128);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+function xm4OliveTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d');
+  x.fillStyle = '#3b4234'; x.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 800; i++) {
+    const v = 42 + Math.random() * 24;
+    x.fillStyle = `rgba(${v},${v + 8},${v - 8},0.45)`;
+    x.fillRect(Math.random() * 128, Math.random() * 128, 1.6, 1.6);
+  }
+  x.strokeStyle = 'rgba(20,22,16,0.25)';
+  for (let i = 0; i < 14; i++) {
+    x.beginPath();
+    const sx = Math.random() * 128, sy = Math.random() * 128;
+    x.moveTo(sx, sy); x.lineTo(sx + (Math.random() - 0.5) * 30, sy + (Math.random() - 0.5) * 30);
+    x.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+function xm4FabricTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d');
+  x.fillStyle = '#4a5234'; x.fillRect(0, 0, 64, 64);
+  for (let i = 0; i < 64; i += 3) {
+    x.fillStyle = i % 6 ? '#424a2e' : '#565f3c';
+    x.fillRect(0, i, 64, 1.4);
+    x.fillRect(i, 0, 1.4, 64);
+  }
+  for (let i = 0; i < 120; i++) {
+    x.fillStyle = 'rgba(30,34,20,0.35)';
+    x.fillRect(Math.random() * 64, Math.random() * 64, 1.2, 1.2);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+// fibra de carbono — trama 2x2 diagonal, grafite escuro com brilho nos fios
+function carbonFiberTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d');
+  x.fillStyle = '#101114'; x.fillRect(0, 0, 64, 64);
+  const cell = 8;
+  for (let cy = 0; cy < 8; cy++) {
+    for (let cx = 0; cx < 8; cx++) {
+      const horiz = (cx + cy) % 2 === 0;
+      const px = cx * cell, py = cy * cell;
+      // cada célula = feixe de fios (2 direções alternadas = trama)
+      for (let i = 0; i < 4; i++) {
+        const shade = 30 + (i % 2) * 14 + ((cx * 7 + cy * 3) % 5) * 4;
+        x.fillStyle = `rgb(${shade},${shade + 2},${shade + 6})`;
+        if (horiz) x.fillRect(px, py + i * 2, cell, 1.6);
+        else x.fillRect(px + i * 2, py, 1.6, cell);
+      }
+      // brilho de topo no feixe
+      x.fillStyle = 'rgba(120,128,150,0.28)';
+      if (horiz) x.fillRect(px, py, cell, 1);
+      else x.fillRect(px, py, 1, cell);
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+function xm4MarkingTexture() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 96;
+  const x = c.getContext('2d');
+  x.clearRect(0, 0, 256, 96);
+  x.fillStyle = 'rgba(196,198,188,0.92)';
+  x.font = 'bold 30px monospace';
+  x.fillText('STATE', 8, 34);
+  x.font = '15px monospace';
+  x.fillText('CAL 5.56×45 MM', 8, 58);
+  x.fillText('S/N 884021', 8, 76);
+  x.fillStyle = 'rgba(170,172,162,0.75)';
+  x.font = '13px monospace';
+  x.fillText('SAFE · SEMI · AUTO', 130, 30);
+  x.fillText('MFG. ARMALITE', 130, 50);
+  return new THREE.CanvasTexture(c);
+}
+function xm4MagTexture() {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 128;
+  const x = c.getContext('2d');
+  x.fillStyle = '#33382f'; x.fillRect(0, 0, 64, 128);
+  for (let xx = 6; xx < 64; xx += 14) {
+    x.fillStyle = '#262a24'; x.fillRect(xx, 0, 4, 128);
+    x.fillStyle = '#41473a'; x.fillRect(xx + 4, 0, 2, 128);
+  }
+  for (let i = 0; i < 200; i++) {
+    x.fillStyle = 'rgba(150,155,140,0.12)';
+    x.fillRect(Math.random() * 64, Math.random() * 128, 1.4, 1.4);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+function xm4BirdcageTexture() {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 32;
+  const x = c.getContext('2d');
+  x.fillStyle = '#232628'; x.fillRect(0, 0, 64, 32);
+  for (let i = 0; i < 160; i++) {
+    const v = 30 + Math.random() * 22;
+    x.fillStyle = `rgba(${v},${v + 2},${v + 4},0.5)`;
+    x.fillRect(Math.random() * 64, Math.random() * 32, 1.3, 1.3);
+  }
+  x.fillStyle = '#0c0d0e';
+  for (const sx of [10, 26, 42, 58]) x.fillRect(sx, 9, 5, 14);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
 
-export function buildXm4() {
+export function buildXm4(skin) {
   const g = new THREE.Group();
-  const gunmetalMat = new THREE.MeshStandardMaterial({ color: 0x222523, roughness: 0.45, metalness: 0.75 });
-  const oliveMat = new THREE.MeshStandardMaterial({ color: 0x3b4234, roughness: 0.55, metalness: 0.45 });
-  const strapMat = new THREE.MeshStandardMaterial({ color: 0x4f593e, roughness: 0.9, metalness: 0.05 });
+  const metalT = xm4MetalTexture(), oliveT = xm4OliveTexture(), fabT = xm4FabricTexture();
+  const magT = xm4MagTexture(), cageT = xm4BirdcageTexture(), markT = xm4MarkingTexture();
+  const isPurp = skin === 'purpura';
+  // skin Púrpura — partes de acento anodizadas violeta sobre corpo grafite/carbono
+  const purpMat = new THREE.MeshStandardMaterial({ map: metalT, color: 0x8a5cf0, roughness: 0.38, metalness: 0.72 });
+  const purpMagMat = new THREE.MeshStandardMaterial({ map: magT, color: 0xa878f5, roughness: 0.5, metalness: 0.5 });
+  const purpDarkMat = new THREE.MeshStandardMaterial({ map: metalT, color: 0x5a38a8, roughness: 0.45, metalness: 0.65 });
+  // corpo grafite escuro + fibra de carbono nas peças táticas (coronha, handguard)
+  const graphiteMat = new THREE.MeshStandardMaterial({ map: metalT, color: 0x3a3d44, roughness: 0.42, metalness: 0.8 });
+  const carbonMat = new THREE.MeshStandardMaterial({ map: carbonFiberTexture(), roughness: 0.5, metalness: 0.35 });
+  const am = isPurp ? purpMat : null;
+  const pm = isPurp ? purpMagMat : null;
+  const gunmetalMat = new THREE.MeshStandardMaterial({ map: metalT, roughness: 0.45, metalness: 0.75 });
+  const oliveMat = new THREE.MeshStandardMaterial({ map: oliveT, roughness: 0.55, metalness: 0.45 });
+  const strapMat = new THREE.MeshStandardMaterial({ map: fabT, roughness: 0.9, metalness: 0.05 });
   const hgMat = new THREE.MeshStandardMaterial({ map: ribbedHandguardTexture(), roughness: 0.65, metalness: 0.25 });
+  const magMat = new THREE.MeshStandardMaterial({ map: magT, roughness: 0.6, metalness: 0.35 });
+  const cageMat = new THREE.MeshStandardMaterial({ map: cageT, roughness: 0.5, metalness: 0.7 });
+  const brassMat = new THREE.MeshStandardMaterial({ color: 0xc9a24a, roughness: 0.3, metalness: 0.9 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x141615, roughness: 0.6, metalness: 0.5 });
+  const markMat = new THREE.MeshStandardMaterial({ map: markT, transparent: true, roughness: 0.6, metalness: 0.3 });
   const zcyl = (r1, r2, len, m, x, y, z, seg = 14) => {
     const me = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, len, seg), m);
     me.rotation.x = Math.PI / 2;
     me.position.set(x, y, z);
     return me;
   };
+  const xcyl = (r, len, m, x, y, z, seg = 10) => {
+    const me = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, seg), m);
+    me.rotation.z = Math.PI / 2;
+    me.position.set(x, y, z);
+    return me;
+  };
+  const tbox = (w, h, d, m, x, y, z) => {
+    const me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+    me.position.set(x, y, z);
+    return me;
+  };
 
-  // buffer tube + castle nut + cinta verde-oliva na traseira
-  g.add(zcyl(0.023, 0.025, 0.28, oliveMat, 0, 0.008, 0.34));
+  // coronha regulável sobre o buffer tube + castle nut + cinta verde-oliva na traseira
+  g.add(zcyl(0.023, 0.025, 0.28, isPurp ? purpDarkMat : gunmetalMat, 0, 0.008, 0.34));
   g.add(zcyl(0.027, 0.027, 0.022, gunmetalMat, 0, 0.008, 0.21));
-  const slingWrap = zcyl(0.029, 0.03, 0.045, strapMat, 0, 0.014, 0.17);
+  g.add(tbox(0.037, 0.05, 0.15, isPurp ? carbonMat : oliveMat, 0, 0.002, 0.34));
+  g.add(tbox(0.041, 0.019, 0.14, isPurp ? carbonMat : strapMat, 0, 0.034, 0.34));
+  g.add(tbox(0.04, 0.075, 0.016, darkMat, 0, 0.005, 0.422));
+  g.add(tbox(0.03, 0.013, 0.15, gunmetalMat, 0, -0.026, 0.34));
+  const slingLoop = new THREE.Mesh(new THREE.TorusGeometry(0.011, 0.0025, 6, 12), gunmetalMat);
+  slingLoop.position.set(0, -0.032, 0.28);
+  g.add(slingLoop);
+  const slingWrap = zcyl(0.029, 0.03, 0.045, isPurp ? carbonMat : strapMat, 0, 0.014, 0.17);
   slingWrap.scale.set(1.05, 1, 1.15);
   g.add(slingWrap);
 
   // charging handle em T (animável — puxa no fim da recarga)
   const charging = new THREE.Group();
-  charging.add(box(0.068, 0.013, 0.022, 0x3b4234, 0, 0.036, 0.195, { rough: 0.55, metal: 0.45 }));
-  charging.add(box(0.016, 0.011, 0.026, 0x222523, -0.028, 0.036, 0.195, { rough: 0.45, metal: 0.75 }));
+  charging.add(tbox(0.068, 0.013, 0.022, isPurp ? purpDarkMat : oliveMat, 0, 0.036, 0.195));
+  charging.add(tbox(0.016, 0.011, 0.026, gunmetalMat, -0.028, 0.036, 0.195));
   g.add(charging);
 
   // upper/lower receiver + trilho picatinny + argola de bandoleira
-  g.add(box(0.044, 0.042, 0.24, 0x3b4234, 0, 0.014, 0.06, { rough: 0.55, metal: 0.45 }));
-  g.add(box(0.042, 0.048, 0.2, 0x222523, 0, -0.022, 0.05, { rough: 0.45, metal: 0.75 }));
-  g.add(box(0.024, 0.008, 0.22, 0x222523, 0, 0.039, 0.05, { rough: 0.45, metal: 0.75 }));
+  g.add(tbox(0.044, 0.042, 0.24, isPurp ? graphiteMat : oliveMat, 0, 0.014, 0.06));
+  g.add(tbox(0.042, 0.048, 0.2, isPurp ? graphiteMat : gunmetalMat, 0, -0.022, 0.05));
+  g.add(tbox(0.024, 0.008, 0.22, gunmetalMat, 0, 0.039, 0.05));
   const swivel = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.0028, 8, 16, Math.PI * 1.2), gunmetalMat);
   swivel.rotation.set(0.3, Math.PI / 2, 0.2);
   swivel.position.set(-0.024, 0.008, -0.035);
   g.add(swivel);
 
-  // mira traseira flip-up (peep aperture — centro do anel em y=0.072)
+  // janela de ejeção aberta + estojo dourado + dust cover + forward assist + defletor (lado dir.)
+  g.add(tbox(0.003, 0.02, 0.048, darkMat, 0.0228, 0.016, 0.02));
+  g.add(xcyl(0.0034, 0.017, brassMat, 0.0228, 0.018, 0.022));
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.003, 0.008, 8), brassMat);
+  tip.rotation.z = Math.PI / 2;
+  tip.position.set(0.0228, 0.018, 0.0145);
+  g.add(tip);
+  const dustCover = tbox(0.002, 0.013, 0.05, gunmetalMat, 0.0242, -0.001, 0.02);
+  dustCover.rotation.z = -0.18;
+  g.add(dustCover);
+  g.add(tbox(0.007, 0.014, 0.013, oliveMat, 0.0235, 0.017, 0.078));
+  g.add(xcyl(0.0035, 0.008, gunmetalMat, 0.024, 0.022, 0.135));
+  g.add(xcyl(0.004, 0.006, gunmetalMat, 0.0235, -0.003, 0.016));
+
+  // seletor (lado esq.) + guarda-mato + gatilho + pinos do receiver
+  const selector = tbox(0.004, 0.007, 0.034, gunmetalMat, -0.024, -0.008, 0.1);
+  selector.rotation.x = 0.45;
+  g.add(selector);
+  const tguard = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.0026, 6, 14, Math.PI), gunmetalMat);
+  tguard.rotation.set(0, Math.PI / 2, 0);
+  tguard.position.set(0, -0.052, 0.085);
+  g.add(tguard);
+  const trig = tbox(0.004, 0.022, 0.005, darkMat, 0, -0.048, 0.082);
+  trig.rotation.x = 0.25;
+  g.add(trig);
+  for (const [px, pz] of [[-0.023, -0.03], [0.023, -0.03], [-0.023, 0.145], [0.023, 0.145]])
+    g.add(xcyl(0.0032, 0.004, gunmetalMat, px, -0.005, pz));
+
+  // decalque de marcações nos dois lados do mag well
+  const decalL = new THREE.Mesh(new THREE.PlaneGeometry(0.075, 0.028), markMat);
+  decalL.rotation.y = -Math.PI / 2;
+  decalL.position.set(-0.0218, -0.022, 0.05);
+  const decalR = decalL.clone();
+  decalR.rotation.y = Math.PI / 2;
+  decalR.position.x = 0.0218;
+  g.add(decalL, decalR);
+
+  // mira traseira carry handle A2: torre com aro de dioptria grande, orelhas,
+  // drum de elevação com furo + marca vermelha e knob de windage serrilhado à dir.
   const rear = new THREE.Group();
   rear.position.set(0, 0.045, 0.11);
-  rear.add(box(0.032, 0.012, 0.028, 0x222523, 0, 0, 0, { rough: 0.45, metal: 0.75 }));
-  rear.add(box(0.005, 0.034, 0.022, 0x3b4234, -0.013, 0.018, 0, { rough: 0.55, metal: 0.45 }));
-  rear.add(box(0.005, 0.034, 0.022, 0x3b4234, 0.013, 0.018, 0, { rough: 0.55, metal: 0.45 }));
-  const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.008, 12), gunmetalMat);
-  knob.rotation.z = Math.PI / 2;
-  knob.position.set(0.019, 0.018, 0);
-  rear.add(knob);
-  const peep = new THREE.Mesh(new THREE.TorusGeometry(0.0085, 0.0022, 8, 18), gunmetalMat);
-  peep.position.set(0, 0.027, 0);
+  // riser sob a mira na versão purpura (trilho elevado da ref)
+  if (isPurp) rear.add(box(0.02, 0.008, 0.052, 0x1d2126, 0, -0.004, 0.008, { rough: 0.5, metal: 0.7 }));
+  // corpo do carry handle — base + torre que sustenta o aro
+  rear.add(box(0.032, 0.012, 0.042, isPurp ? 0x3d2a78 : 0x222523, 0, 0, 0.004, { rough: 0.45, metal: 0.75 }));
+  rear.add(box(0.024, 0.024, 0.026, isPurp ? 0x4a3490 : 0x2a2d2a, 0, 0.014, 0.006, { rough: 0.5, metal: 0.6 }));
+  // aro da dioptria (centro local y=0.027 — alinhado com sightY) + borda interna escura
+  const peep = new THREE.Mesh(new THREE.TorusGeometry(0.0115, 0.0032, 8, 22), am || gunmetalMat);
+  peep.position.set(0, 0.027, -0.001);
   rear.add(peep);
+  const peepIn = new THREE.Mesh(new THREE.TorusGeometry(0.0092, 0.0012, 6, 20), darkMat);
+  peepIn.position.copy(peep.position);
+  rear.add(peepIn);
+  // orelhas de proteção altas flanqueando o aro
+  rear.add(box(0.0055, 0.038, 0.018, 0x222523, -0.0145, 0.019, -0.001, { rough: 0.45, metal: 0.75 }));
+  rear.add(box(0.0055, 0.038, 0.018, 0x222523, 0.0145, 0.019, -0.001, { rough: 0.45, metal: 0.75 }));
+  // drum de elevação virado pro atirador + furo central + marca testemunha vermelha vertical
+  rear.add(zcyl(0.0108, 0.0108, 0.005, gunmetalMat, 0, 0.0085, 0.0205, 18));
+  rear.add(zcyl(0.0024, 0.0024, 0.006, darkMat, 0, 0.0085, 0.023, 8));
+  rear.add(box(0.0016, 0.0095, 0.0012, 0xb22a2a, 0, 0.019, 0.0242, { rough: 0.4, metal: 0.2 }));
+  // roda de elevação (esq.) + knob serrilhado de windage grande com cap (dir.)
+  rear.add(xcyl(0.0105, 0.007, gunmetalMat, -0.0175, 0.012, 0.004, 10));
+  rear.add(xcyl(0.0095, 0.012, gunmetalMat, 0.02, 0.013, 0.002, 12));
+  rear.add(xcyl(0.0115, 0.007, darkMat, 0.0285, 0.013, 0.002, 12));
   g.add(rear);
 
-  // delta ring + handguard cilíndrico canelado
+  // delta ring + handguard — padrão: cilíndrico canelado + correias;
+  // purpura: handguard curto CQBR com rail covers roxas nos 4 lados
   g.add(zcyl(0.029, 0.033, 0.026, gunmetalMat, 0, 0.014, -0.07, 16));
-  g.add(zcyl(0.026, 0.03, 0.22, hgMat, 0, 0.014, -0.19, 16));
+  if (isPurp) {
+    g.add(zcyl(0.026, 0.03, 0.13, carbonMat, 0, 0.014, -0.155, 16));
+    for (const [rx, ry] of [[0, 0.0325], [0, -0.0045], [-0.0325, 0.014], [0.0325, 0.014]])
+      g.add(tbox(ry === 0.014 ? 0.008 : 0.048, ry === 0.014 ? 0.048 : 0.008, 0.115, purpMat, rx, ry, -0.155));
+    for (const vz of [-0.115, -0.155, -0.195])
+      g.add(zcyl(0.0315, 0.0315, 0.011, purpDarkMat, 0, 0.014, vz, 14));
+  } else {
+    g.add(zcyl(0.026, 0.03, 0.22, hgMat, 0, 0.014, -0.19, 16));
+    g.add(zcyl(0.0305, 0.0305, 0.024, strapMat, 0, 0.014, -0.125, 16));
+    g.add(zcyl(0.0305, 0.0305, 0.024, strapMat, 0, 0.014, -0.245, 16));
+  }
 
-  // massa de mira triangular A2 + pino
+  // massa de mira — padrão: torre triangular A2; purpura: bloco low-profile no gas block
   const fs = new THREE.Group();
-  fs.position.set(0, 0.014, -0.33);
-  fs.add(zcyl(0.014, 0.014, 0.032, gunmetalMat, 0, 0, 0, 10));
-  const fp1 = box(0.008, 0.056, 0.01, 0x222523, 0, 0.032, -0.008, { rough: 0.45, metal: 0.75 });
-  fp1.rotation.x = -0.22;
-  const fp2 = box(0.008, 0.056, 0.01, 0x222523, 0, 0.032, 0.008, { rough: 0.45, metal: 0.75 });
-  fp2.rotation.x = 0.22;
-  fs.add(fp1, fp2, box(0.0022, 0.014, 0.0022, 0x222523, 0, 0.056, 0, { rough: 0.45, metal: 0.75 }));
+  fs.position.set(0, 0.014, isPurp ? -0.255 : -0.33);
+  if (isPurp) {
+    fs.add(zcyl(0.015, 0.017, 0.03, purpMat, 0, 0, 0, 10));
+    fs.add(tbox(0.012, 0.03, 0.012, purpMat, 0, 0.028, 0));
+    fs.add(tbox(0.003, 0.013, 0.003, darkMat, 0, 0.05, 0));
+  } else {
+    fs.add(zcyl(0.014, 0.014, 0.032, gunmetalMat, 0, 0, 0, 10));
+    const fp1 = box(0.008, 0.056, 0.01, 0x222523, 0, 0.032, -0.008, { rough: 0.45, metal: 0.75 });
+    fp1.rotation.x = -0.22;
+    const fp2 = box(0.008, 0.056, 0.01, 0x222523, 0, 0.032, 0.008, { rough: 0.45, metal: 0.75 });
+    fp2.rotation.x = 0.22;
+    fs.add(fp1, fp2, box(0.0022, 0.014, 0.0022, 0x222523, 0, 0.056, 0, { rough: 0.45, metal: 0.75 }));
+  }
   g.add(fs);
 
-  // cano + quebra-chamas
-  g.add(zcyl(0.0085, 0.0085, 0.16, gunmetalMat, 0, 0.014, -0.38, 10));
-  g.add(zcyl(0.011, 0.011, 0.045, gunmetalMat, 0, 0.014, -0.47, 10));
+  // cano + quebra-chamas — purpura: cano curto grafite + brake roxo gordo
+  if (isPurp) {
+    g.add(zcyl(0.0085, 0.0085, 0.10, graphiteMat, 0, 0.014, -0.30, 10));
+    g.add(zcyl(0.0135, 0.0135, 0.055, purpMat, 0, 0.014, -0.375, 12));
+    g.add(zcyl(0.0085, 0.0085, 0.008, darkMat, 0, 0.014, -0.405, 10));
+  } else {
+    g.add(zcyl(0.0085, 0.0085, 0.16, gunmetalMat, 0, 0.014, -0.38, 10));
+    g.add(zcyl(0.011, 0.011, 0.045, cageMat, 0, 0.014, -0.47, 10));
+  }
 
-  // magazine curvo STANAG (grupo animável — sai/volta na recarga)
+  // magazine curvo STANAG texturizado + correia de tecido (grupo animável — sai/volta na recarga)
   const magG = new THREE.Group();
-  magG.add(box(0.026, 0.08, 0.058, 0x3b4234, 0, -0.075, -0.015, { rough: 0.55, metal: 0.45 }));
-  const magB = box(0.026, 0.085, 0.058, 0x3b4234, 0, -0.148, -0.028, { rough: 0.55, metal: 0.45 });
-  magB.rotation.x = 0.26;
+  magG.add(tbox(0.026, 0.08, 0.058, pm || magMat, 0, -0.075, -0.015));
+  const magB = tbox(0.026, 0.085, 0.058, pm || magMat, 0, -0.148, -0.028);
+  magB.rotation.x = isPurp ? 0.38 : 0.26;
   magG.add(magB);
+  magG.add(tbox(0.0295, 0.02, 0.062, isPurp ? carbonMat : strapMat, 0, -0.098, -0.014));
+  const magPl = tbox(0.028, 0.008, 0.058, am || darkMat, 0, -0.185, -0.041);
+  magPl.rotation.x = isPurp ? 0.38 : 0.26;
+  magG.add(magPl);
   g.add(magG);
 
   // pistol grip
-  const pg = box(0.032, 0.095, 0.046, 0x222523, 0, -0.075, 0.125, { rough: 0.45, metal: 0.75 });
+  const pg = box(0.032, 0.095, 0.046, isPurp ? 0x4a2c96 : 0x222523, 0, -0.075, 0.125, { rough: 0.45, metal: 0.75 });
   pg.rotation.x = -0.32;
   g.add(pg);
 
@@ -854,9 +1079,10 @@ export function buildXm4() {
     leftElbow: new THREE.Vector3(-0.55, -0.32, 0.05),
     rightElbow: new THREE.Vector3(0.3, -0.45, 0.4),
   });
+  if (arms.leftHand) arms.leftHand.visible = false;
   g.add(arms);
 
-  return { group: g, sightY: 0.072, muzzleZ: -0.5, magG, charging, arms, handL: arms.leftHand, handL0: arms.leftHand.position.clone(), moveHandL: p => arms.moveLeftHand(p), anchors };
+  return { group: g, sightY: 0.072, muzzleZ: isPurp ? -0.42 : -0.5, magG, charging, arms, handL: arms.leftHand, handL0: arms.leftHand.position.clone(), moveHandL: p => arms.moveLeftHand(p), anchors };
 }
 
 // ---------- FFAR 1: bullpup (alça de transporte, bipé dobrado, mag atrás do grip) ----------
@@ -898,8 +1124,16 @@ function serialDecalTexture() {
   return new THREE.CanvasTexture(c);
 }
 
+export const FFAR_CONFIG = {
+  reloadTimeMs: 1950,
+  hipPosition: new THREE.Vector3(0.13, -0.16, -0.4),
+  hipRotation: new THREE.Euler(0.025, 0.04, 0.22),
+};
+
 export function buildFfar() {
   const g = new THREE.Group();
+  const animRoot = new THREE.Group();
+  g.add(animRoot);
   const polymer = new THREE.MeshStandardMaterial({ color: 0x26282a, roughness: 0.58, metalness: 0.25 });
   const wornMetal = new THREE.MeshStandardMaterial({ color: 0x35383c, roughness: 0.42, metalness: 0.75 });
   const darkBarrel = new THREE.MeshStandardMaterial({ color: 0x17181a, roughness: 0.38, metalness: 0.85 });
@@ -994,6 +1228,13 @@ export function buildFfar() {
   magG.add(mag);
   g.add(magG);
 
+  // alavanca de carga na lateral DIREITA do receiver (rack no fim da recarga)
+  const charging = bx(0.008, 0.006, 0.034, knurled, 0.018, 0.055, 0.02);
+  g.add(charging);
+
+  // todas as peças da arma vão pro animRoot (coreografia própria de recarga)
+  for (const c of [...g.children]) if (c !== animRoot) animRoot.add(c);
+
   // mãos táticas — esquerda sob o forend, direita no grip bullpup
   const anchors = {
     leftHandTarget: { pos: new THREE.Vector3(-0.036, -0.04, -0.17) },
@@ -1008,12 +1249,123 @@ export function buildFfar() {
   });
   g.add(arms);
 
-  return { group: g, sightY: 0.088, muzzleZ: -0.48, magG, arms, handL: arms.leftHand, handL0: arms.leftHand.position.clone(), moveHandL: p => arms.moveLeftHand(p), anchors };
+  // ---- coreografia própria (estilo BOCW bullpup): mão vai ATRÁS no pente,
+  //      saca pra baixo, repõe e dá rack na alavanca dentro da alça de transporte ----
+  const state = {
+    isReloading: false,
+    reloadTime: 0,
+    reloadDuration: 1.95,
+    isEquipping: false,
+    equipTime: 0,
+    leftHandAnchor: anchors.leftHandTarget.pos.clone(),
+  };
+
+  g.triggerEquip = function () {
+    state.isReloading = false;
+    state.isEquipping = true;
+    state.equipTime = 0;
+  };
+
+  g.triggerReload = function () {
+    state.isEquipping = false;
+    state.isReloading = true;
+    state.reloadTime = 0;
+  };
+
+  g.getLeftHandOffset = function () {
+    return state.leftHandAnchor;
+  };
+
+  g.updateAnimation = function (dt, isAiming) {
+    const cdt = Math.min(dt, 0.05);
+    let px = 0, py = 0, pz = 0, rx = 0, ry = 0, rz = 0;
+    let hand = anchors.leftHandTarget.pos;
+    const magOff = new THREE.Vector3();
+
+    if (state.isEquipping) {
+      state.equipTime += cdt;
+      const t = Math.min(1, state.equipTime / 0.55);
+      const e = 1 - Math.pow(1 - t, 3);
+      py -= (1 - e) * 0.16;
+      rx += (1 - e) * 0.55;
+      rz += (1 - e) * 0.25;
+      pz += (1 - e) * 0.05;
+      if (t >= 1) state.isEquipping = false;
+    } else if (state.isReloading) {
+      state.reloadTime += cdt;
+      const t = Math.min(1, state.reloadTime / state.reloadDuration);
+      const seg = (a, b) => Math.min(1, Math.max(0, (t - a) / (b - a)));
+      const sm = (u) => u * u * (3 - 2 * u);
+
+      // canta forte pra ESQUERDA (lado direito da arma vira pra câmera —
+      // onde o pente e a alavanca são visíveis)
+      const cant = Math.sin(Math.PI * seg(0, 0.94));
+      rz -= cant * 0.55;
+      px -= cant * 0.03;
+      rx -= cant * 0.04;
+
+      // focinho ERGUIDO na fase do rack (muzzle vai pro topo da tela)
+      const lift = sm(seg(0.66, 0.78)) * (1 - sm(seg(0.94, 1)));
+      rx += lift * 0.5;
+      pz += lift * 0.02;
+
+      // pente bullpup: cai pra direita-EMBAIXO-À-FRENTE (visível no POV)
+      // 26%→46%, pente novo entra pelo mesmo caminho 56%→76%
+      const mOut = sm(seg(0.26, 0.46));
+      const mIn = sm(seg(0.56, 0.76));
+      const magK = mOut * (1 - mIn);
+      magOff.set(0.11 * magK, -0.2 * magK, -0.14 * magK);
+
+      // rack lento COM HOLD: puxa 80%→88%, segura 88%→93%, solta 93%→97%
+      const rackPull = sm(seg(0.8, 0.88));
+      const rackRel = sm(seg(0.93, 0.97));
+      const rack = rackPull * (1 - rackRel);
+      charging.position.z = 0.02 + 0.05 * rack;
+
+      // mão esquerda: forend → pente traseiro pela DIREITA → acompanha pra
+      // direita-embaixo (novo pente visível) → assenta → sobe na lateral
+      // direita até a alavanca → segue o rack → volta pro forend
+      const hBack = sm(seg(0.02, 0.26));
+      const hAway = sm(seg(0.42, 0.6));
+      const hSeat = sm(seg(0.6, 0.76));
+      const hCharge = sm(seg(0.76, 0.85));
+      const hRest = sm(seg(0.93, 1));
+      const hp = anchors.leftHandTarget.pos.clone()
+        .lerp(new THREE.Vector3(0.05, -0.1, 0.14), hBack)
+        .lerp(new THREE.Vector3(0.12, -0.26, 0.02), hAway)
+        .lerp(new THREE.Vector3(0.05, -0.1, 0.14), hSeat)
+        .lerp(new THREE.Vector3(0.035, 0.05, 0.02), hCharge)
+        .lerp(anchors.leftHandTarget.pos, hRest);
+      hp.z += 0.05 * rack * hCharge * (1 - hRest);
+      hand = hp;
+
+      if (t >= 1) state.isReloading = false;
+    } else {
+      charging.position.z = 0.02;
+    }
+
+    const rate = state.isReloading || state.isEquipping ? 22 : 16;
+    animRoot.position.x = THREE.MathUtils.lerp(animRoot.position.x, px, cdt * rate);
+    animRoot.position.y = THREE.MathUtils.lerp(animRoot.position.y, py, cdt * rate);
+    animRoot.position.z = THREE.MathUtils.lerp(animRoot.position.z, pz, cdt * rate);
+    animRoot.rotation.x = THREE.MathUtils.lerp(animRoot.rotation.x, rx, cdt * rate);
+    animRoot.rotation.y = THREE.MathUtils.lerp(animRoot.rotation.y, ry, cdt * rate);
+    animRoot.rotation.z = THREE.MathUtils.lerp(animRoot.rotation.z, rz, cdt * rate);
+    magG.position.copy(magOff);
+    state.leftHandAnchor.copy(hand);
+  };
+
+  return {
+    group: g, sightY: 0.088, muzzleZ: -0.48, magG, arms, handL: arms.leftHand, handL0: arms.leftHand.position.clone(),
+    moveHandL: p => arms.moveLeftHand(p), anchors, charging,
+    ownAnims: true, // recarga bullpup própria: pente traseiro + rack na alça
+    followHandL: true,
+  };
 }
 
 // ---------- AK-47 (modelo autônomo de js/ak47.js — equip/reload/blowback internos) ----------
-function buildAk47() {
-  const g = createAK47Viewmodel();
+export function buildAk47(skin) {
+  const g = createAK47Viewmodel(skin === 'default' ? undefined : skin);
   const anchors = {
     leftHandTarget: { pos: AK47_CONFIG.leftHandOffset },
     rightHandTarget: { pos: AK47_CONFIG.rightHandOffset },
@@ -1022,8 +1374,8 @@ function buildAk47() {
   arms.applyWeaponPose({
     leftHandOffset: anchors.leftHandTarget.pos,
     rightHandOffset: anchors.rightHandTarget.pos,
-    leftElbow: new THREE.Vector3(-0.5, -0.32, 0.05),
-    rightElbow: new THREE.Vector3(0.3, -0.42, 0.32),
+    leftElbow: new THREE.Vector3(-0.5, -0.38, 0.05),
+    rightElbow: new THREE.Vector3(0.3, -0.46, 0.32),
   });
   g.add(arms);
   return {
@@ -1032,6 +1384,117 @@ function buildAk47() {
     moveHandL: p => arms.moveLeftHand(p), anchors,
     ownAnims: true, // coreografia própria (animRoot): saque, recarga rock-and-lock, blowback
     followHandL: true,
+    triggerBlowback: () => g.triggerFire(),
+  };
+}
+
+// ---------- M4A1 (MW2): módulo próprio + relógio tático no pulso esquerdo ----------
+export function buildM4a1() {
+  const g = createM4A1Viewmodel();
+  const anchors = {
+    leftHandTarget: { pos: M4A1_CONFIG.leftHandOffset },
+    rightHandTarget: { pos: M4A1_CONFIG.rightHandOffset },
+  };
+  const arms = createTacticalArms();
+  arms.applyWeaponPose({
+    leftHandOffset: anchors.leftHandTarget.pos,
+    rightHandOffset: anchors.rightHandTarget.pos,
+    leftElbow: new THREE.Vector3(-0.5, -0.38, 0.05),
+    rightElbow: new THREE.Vector3(0.3, -0.46, 0.32),
+  });
+  const skinMat = new THREE.MeshStandardMaterial({ map: createRealisticSkinTexture(), roughness: 0.68, metalness: 0.03 });
+  const fist = new THREE.Group();
+  fist.position.set(0.004, -0.012, 0.006);
+  const vPalm = new THREE.Mesh(new THREE.CapsuleGeometry(0.013, 0.034, 6, 10), skinMat);
+  vPalm.scale.set(0.85, 1.0, 1.35);
+  vPalm.position.set(-0.017, -0.002, 0.006);
+  fist.add(vPalm);
+  for (let i = 0; i < 4; i++) {
+    const fy = 0.015 - i * 0.0095;
+    fist.add(createCurvedFingerTube([
+      new THREE.Vector3(-0.014, fy, 0.009), new THREE.Vector3(-0.015, fy, -0.011),
+      new THREE.Vector3(0, fy, -0.02), new THREE.Vector3(0.014, fy, -0.013),
+      new THREE.Vector3(0.017, fy, 0.001),
+    ], 0.0056, skinMat));
+  }
+  fist.add(createCurvedFingerTube([
+    new THREE.Vector3(-0.016, -0.024, 0.011), new THREE.Vector3(-0.013, -0.012, -0.013),
+    new THREE.Vector3(0.001, -0.002, -0.019), new THREE.Vector3(0.013, -0.006, -0.008),
+  ], 0.0064, skinMat));
+  arms.leftHand.clear();
+  arms.leftHand.add(fist);
+  g.add(arms);
+  return {
+    group: g, sightY: 0.064, muzzleZ: -0.645,
+    arms, handL: arms.leftHand, handL0: arms.leftHand.position.clone(),
+    moveHandL: p => arms.moveLeftHand(p), anchors,
+    ownAnims: true, // animRoot próprio: saque com charging handle, recarga STANAG, bolt no tiro
+    followHandL: true,
+    triggerBlowback: () => g.triggerFire(),
+  };
+}
+
+export function buildRpd() {
+  const g = createRPDViewmodel();
+  const anchors = {
+    leftHandTarget: { pos: RPD_CONFIG.leftHandOffset },
+    rightHandTarget: { pos: RPD_CONFIG.rightHandOffset },
+  };
+  const arms = createTacticalArms();
+  arms.applyWeaponPose({
+    leftHandOffset: anchors.leftHandTarget.pos,
+    rightHandOffset: anchors.rightHandTarget.pos,
+    leftElbow: new THREE.Vector3(-0.5, -0.38, 0.05),
+    rightElbow: new THREE.Vector3(0.3, -0.46, 0.32),
+  });
+  g.add(arms);
+  return {
+    group: g, sightY: 0.055, muzzleZ: -0.54,
+    arms, handL: arms.leftHand, handL0: arms.leftHand.position.clone(),
+    moveHandL: p => arms.moveLeftHand(p), moveHandR: p => arms.moveRightHand(p), anchors,
+    ownAnims: true,
+    followHandL: true,
+    triggerBlowback: () => g.triggerFire(),
+  };
+}
+
+export function buildKrig6(skin) {
+  const g = createKrig6Viewmodel(skin || 'estrela');
+  const anchors = {
+    leftHandTarget: { pos: KRIG6_CONFIG.leftHandOffset },
+    rightHandTarget: { pos: KRIG6_CONFIG.rightHandOffset },
+  };
+  const arms = createTacticalArms();
+  arms.applyWeaponPose({
+    leftHandOffset: anchors.leftHandTarget.pos,
+    rightHandOffset: anchors.rightHandTarget.pos,
+    leftElbow: new THREE.Vector3(-0.5, -0.38, 0.05),
+    rightElbow: new THREE.Vector3(0.3, -0.46, 0.32),
+  });
+  g.add(arms);
+  return {
+    group: g, sightY: 0.064, muzzleZ: -0.62,
+    arms, handL: arms.leftHand, handL0: arms.leftHand.position.clone(),
+    moveHandL: p => arms.moveLeftHand(p), anchors,
+    ownAnims: true,
+    followHandL: true,
+    triggerBlowback: () => g.triggerFire(),
+  };
+}
+
+export function buildM1911() {
+  const g = createM1911Viewmodel();
+  const anchors = {
+    rightHandTarget: { pos: M1911_CONFIG.rightHandOffset, rot: new THREE.Euler(-Math.PI / 2 + 0.1, -Math.PI / 2 + 0.05, Math.PI - 0.15) },
+    leftHandTarget: { pos: M1911_CONFIG.leftHandOffset, rot: new THREE.Euler(-Math.PI / 2 + 0.1, Math.PI / 2 - 0.05, -Math.PI + 0.15) },
+  };
+  const arms = createTacticalArms();
+  arms.applyWeaponPose({ category: 'PISTOL' });
+  g.add(arms);
+  return {
+    group: g, sightY: 0.0365, muzzleZ: -0.31,
+    arms, anchors,
+    ownAnims: true,
     triggerBlowback: () => g.triggerFire(),
   };
 }
@@ -1237,16 +1700,26 @@ export async function createViewModel(camera) {
 
   const pistol = await buildPistol();
   const mp5 = buildMp5();
-  const olympia = buildOlympia();
-  const xm4 = buildXm4();
+  const olympia = buildOlympia(equippedSkin('olympia'));
+  const xm4 = buildXm4(equippedSkin('xm4'));
   const ffar = buildFfar();
-  const ak47 = buildAk47();
-  holder.add(pistol.group, mp5.group, olympia.group, xm4.group, ffar.group, ak47.group);
+  const ak47 = buildAk47(equippedSkin('ak47'));
+  const m4a1 = buildM4a1();
+  const rpd = buildRpd();
+  const krig6 = buildKrig6(equippedSkin('krig6'));
+  const m1911 = buildM1911();
+  const knife = { group: createFlipKnifeViewmodel(), muzzleZ: -0.16, ownAnims: true };
+  holder.add(pistol.group, mp5.group, olympia.group, xm4.group, ffar.group, ak47.group, m4a1.group, rpd.group, krig6.group, m1911.group, knife.group);
   mp5.group.visible = false;
   olympia.group.visible = false;
   xm4.group.visible = false;
   ffar.group.visible = false;
   ak47.group.visible = false;
+  m4a1.group.visible = false;
+  rpd.group.visible = false;
+  krig6.group.visible = false;
+  m1911.group.visible = false;
+  knife.group.visible = false;
 
   // muzzle flash
   const flashTex = (() => {
@@ -1283,17 +1756,29 @@ export async function createViewModel(camera) {
     xm4: { pos: new THREE.Vector3(0.135, -0.155, -0.42), rot: new THREE.Euler(0.03, 0.045, 0.21), adsPos: new THREE.Vector3(0, -0.072, -0.3) },
     ffar: { pos: new THREE.Vector3(0.13, -0.16, -0.4), rot: new THREE.Euler(0.025, 0.04, 0.22), adsPos: new THREE.Vector3(0, -0.088, -0.28) },
     ak47: { pos: AK47_CONFIG.hipPosition, rot: AK47_CONFIG.hipRotation, adsPos: AK47_CONFIG.adsPosition },
+    m4a1: { pos: M4A1_CONFIG.hipPosition, rot: M4A1_CONFIG.hipRotation, adsPos: M4A1_CONFIG.adsPosition },
+    rpd: { pos: RPD_CONFIG.hipPosition, rot: RPD_CONFIG.hipRotation, adsPos: RPD_CONFIG.adsPosition },
+    krig6: { pos: KRIG6_CONFIG.hipPosition, rot: KRIG6_CONFIG.hipRotation, adsPos: KRIG6_CONFIG.adsPosition },
+    m1911: { pos: M1911_CONFIG.hipPosition, rot: M1911_CONFIG.hipRotation, adsPos: M1911_CONFIG.adsPosition },
+    knife: { pos: FLIP_KNIFE_CONFIG.hipPosition, rot: FLIP_KNIFE_CONFIG.hipRotation, adsPos: FLIP_KNIFE_CONFIG.adsPosition },
   };
-  const MODELS = { pistol, mp5, olympia, xm4, ffar, ak47 };
+  const MODELS = { pistol, mp5, olympia, xm4, ffar, ak47, m4a1, rpd, krig6, m1911, knife };
+  // armas que aceitam skin — rebuild com a skin selecionada (loja do menu)
+  const REBUILDERS = { xm4: (s) => buildXm4(s), ak47: (s) => buildAk47(s), olympia: (s) => buildOlympia(s), krig6: (s) => buildKrig6(s) };
 
   const st = {
     weapon: 'pistol', adsDamp: 0, kick: 0, slideT: -1, slideLocked: false,
     bobT: 0, bobAmp: 0.005, reloadT: -1, reloadDur: 1.9, inspectT: -1,
-    flashT: 1, sprintDamp: 0, moving: false, speed: 0,
+    flashT: 1, sprintDamp: 0, moving: false, speed: 0, drinkT: -1, drinkDur: 3.8,
   };
 
+  const canGroup = new THREE.Group();
+  canGroup.visible = false;
+  holder.add(canGroup);
+
   const vm = {
-    get busy() { return st.reloadT >= 0 || st.inspectT >= 0; },
+    _st: st,
+    get busy() { return st.reloadT >= 0 || st.inspectT >= 0 || st.drinkT >= 0; },
     get weaponName() { return st.weapon; },
     get group() { return MODELS[st.weapon].group; },
 
@@ -1305,6 +1790,17 @@ export async function createViewModel(camera) {
       st.weapon = name;
       for (const [k, m] of Object.entries(MODELS)) m.group.visible = k === name;
       if (MODELS[name].ownAnims) MODELS[name].group.triggerEquip();
+    },
+
+    applySkin(name, sid) {
+      const rb = REBUILDERS[name], m = MODELS[name];
+      if (!rb || !m) return;
+      const wasVisible = m.group.visible;
+      holder.remove(m.group);
+      const nb = rb(sid);
+      Object.assign(m, nb);
+      holder.add(m.group);
+      m.group.visible = wasVisible;
     },
 
     shoot(power = 1) {
@@ -1334,17 +1830,33 @@ export async function createViewModel(camera) {
       if (MODELS[st.weapon].ownAnims) MODELS[st.weapon].group.triggerReload();
     },
     inspect() { if (st.inspectT < 0 && st.reloadT < 0) st.inspectT = 0; },
-    setSlideLocked(b) { st.slideLocked = b; },
+    drink(color, name) {
+      if (st.drinkT >= 0) return;
+      canGroup.clear();
+      canGroup.add(createPerkCan(color, name));
+      canGroup.visible = true;
+      st.drinkT = 0;
+    },
+    setSlideLocked(b) {
+      st.slideLocked = b;
+      const g = MODELS[st.weapon] && MODELS[st.weapon].group;
+      if (g && g.setSlideLocked) g.setSlideLocked(b);
+    },
 
     update(dt, input) {
       const P = POSES[st.weapon];
       const M = MODELS[st.weapon].group;
       if (M.updateAnimation) M.updateAnimation(dt, input.ads);
+      if (M.setAmmo && input.mag !== undefined) M.setAmmo(input.mag, input.magSize);
       if (MODELS[st.weapon].followHandL) MODELS[st.weapon].moveHandL(MODELS[st.weapon].group.getLeftHandOffset());
+      if (MODELS[st.weapon].handL && M.getLeftHandRot) MODELS[st.weapon].handL.rotation.copy(M.getLeftHandRot());
+      if (MODELS[st.weapon].moveHandR && M.getRightHandOffset) MODELS[st.weapon].moveHandR(M.getRightHandOffset());
 
       // ADS / sprint damping
       st.adsDamp += ((input.ads ? 1 : 0) - st.adsDamp) * Math.min(1, dt * 12);
       st.sprintDamp += ((input.sprint ? 1 : 0) - st.sprintDamp) * Math.min(1, dt * 7);
+      const _arms = MODELS[st.weapon].arms;
+      if (_arms && _arms.setAimDrop) _arms.setAimDrop(st.adsDamp);
 
       // pose base → ads → sprint (bob/recuo agora são física no holder)
       const pos = new THREE.Vector3().lerpVectors(P.pos, P.adsPos, st.adsDamp);
@@ -1373,7 +1885,7 @@ export async function createViewModel(camera) {
               W.moveHandL(W.handL0);
             }
           }
-        } else if ((st.weapon === 'xm4' || st.weapon === 'ffar') && MODELS[st.weapon].magG) {
+        } else if (st.weapon === 'xm4' && MODELS[st.weapon].magG) {
           // AR: canta pra esquerda, mag sai → entra, charging handle no fim
           const W = MODELS[st.weapon];
           const seg = (a, b) => Math.min(1, Math.max(0, (t - a) / (b - a)));
@@ -1422,14 +1934,38 @@ export async function createViewModel(camera) {
         }
       }
 
-      // inspeção: gira mostrando a lateral
+      // perk: arma desce, lata sobe na boca, bebe, desce e arma volta
+      if (st.drinkT >= 0) {
+        st.drinkT += dt;
+        const t = Math.min(1, st.drinkT / st.drinkDur);
+        const seg = (a, b) => Math.min(1, Math.max(0, (t - a) / (b - a)));
+        const sm = u => u * u * (3 - 2 * u);
+        const out = sm(seg(0.04, 0.14)) * (1 - sm(seg(0.8, 1)));
+        pos.y -= 0.3 * out; pos.x += 0.05 * out;
+        rot.x -= 0.55 * out; rot.z += 0.22 * out;
+        const raise = sm(seg(0.1, 0.32));
+        const hold = seg(0.32, 0.66);
+        const drop = sm(seg(0.66, 0.88));
+        const bob = Math.sin(st.drinkT * 14) * 0.004 * raise * (1 - drop);
+        canGroup.position.set(
+          THREE.MathUtils.lerp(0.15, 0.022, raise) + 0.1 * drop,
+          THREE.MathUtils.lerp(-0.32, -0.032, raise) + bob - 0.24 * drop,
+          THREE.MathUtils.lerp(-0.34, -0.19, raise) + 0.02 * drop
+        );
+        canGroup.rotation.set(1.25 * raise - 0.5 * drop, -0.15 * raise, -0.18 * raise - 0.4 * drop);
+        if (hold > 0 && hold < 1) canGroup.rotation.x += Math.sin(hold * Math.PI * 3) * 0.06;
+        if (t >= 1) { st.drinkT = -1; canGroup.visible = false; canGroup.clear(); }
+      }
+
+      // inspeção: gira pra esquerda mostrando a lateral direita, levantando a arma
       if (st.inspectT >= 0) {
         st.inspectT += dt;
         const t = st.inspectT / 2.3;
         if (t >= 1) st.inspectT = -1;
         else {
           const d = Math.sin(Math.min(t * 1.25, 1) * Math.PI);
-          rot.y -= d * 1.15; rot.z -= d * 0.35; pos.x += d * 0.05; pos.y += d * 0.02;
+          rot.y += d * 1.15; rot.z += d * 0.3; rot.x -= d * 0.08;
+          pos.x -= d * 0.045; pos.y += d * 0.05; pos.z += d * 0.02;
         }
       }
 
@@ -1490,5 +2026,9 @@ export async function createViewModel(camera) {
     },
   };
   vm.setWeapon('pistol');
+  window.addEventListener('skinchange', (e) => {
+    if (e.detail) vm.applySkin(e.detail.weapon, e.detail.skin);
+  });
+
   return vm;
 }

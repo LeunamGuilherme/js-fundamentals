@@ -222,7 +222,39 @@ function create12GaugeShellMesh() {
   return shell;
 }
 
-export function createOlympiaViewmodel() {
+/**
+ * Decalque "HANGMAN" (skin) — laranja com lettering preto estêncil nos dois lados
+ */
+function createHangmanDecalTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#e0720e';
+  ctx.fillRect(0, 0, 256, 64);
+  // desgaste leve
+  for (let i = 0; i < 90; i++) {
+    ctx.fillStyle = `rgba(60,40,20,${0.05 + Math.random() * 0.1})`;
+    ctx.fillRect(Math.random() * 256, Math.random() * 64, 2, 1.4);
+  }
+  // logo losango antes do nome
+  ctx.fillStyle = '#181410';
+  ctx.save();
+  ctx.translate(20, 32);
+  ctx.rotate(Math.PI / 4);
+  ctx.fillRect(-9, -9, 18, 18);
+  ctx.restore();
+  ctx.font = '900 italic 34px Arial Black, Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#181410';
+  ctx.fillText('HANGMAN', 140, 34);
+  const t = new THREE.CanvasTexture(canvas);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+export function createOlympiaViewmodel(skin) {
   const gun = new THREE.Group();
   gun.name = 'Olympia_OverUnder_Viewmodel';
 
@@ -523,7 +555,7 @@ export function createOlympiaViewmodel() {
     bevelSize: 0.0015,
     bevelSegments: 3,
   });
-  forendGeo.translate(0, 0, -0.215);
+  forendGeo.translate(0, 0, -0.248);
   const forendWood = new THREE.Mesh(forendGeo, darkWoodMat);
   forendGroup.add(forendWood);
 
@@ -532,7 +564,7 @@ export function createOlympiaViewmodel() {
     new THREE.BoxGeometry(0.025, 0.020, 0.014),
     darkSteelMat
   );
-  forendCap.position.set(0, -0.002, -0.222);
+  forendCap.position.set(0, -0.002, -0.255);
   forendGroup.add(forendCap);
 
   // Sulcos laterais de pegada no guarda-mão
@@ -541,7 +573,7 @@ export function createOlympiaViewmodel() {
       new THREE.BoxGeometry(0.0016, 0.006, 0.135),
       darkSteelMat
     );
-    gripGroove.position.set(side * 0.0165, -0.002, -0.125);
+    gripGroove.position.set(side * 0.0165, -0.002, -0.158);
     forendGroup.add(gripGroove);
   });
 
@@ -595,7 +627,7 @@ export function createOlympiaViewmodel() {
   const state = {
     flashTimer: 0,
     forendTimer: 0,
-    forendDuration: 0.24,
+    forendDuration: 0.46,
     forendOffset: 0,
 
     isEquipping: false,
@@ -613,7 +645,7 @@ export function createOlympiaViewmodel() {
     eject1Ready: false,
     eject2Ready: false,
 
-    leftHandAnchor: new THREE.Vector3(-0.016, -0.010, -0.195),
+    leftHandAnchor: new THREE.Vector3(-0.016, -0.010, -0.205),
   };
 
   function syncHandToBarrelPoint(bx, by, bz) {
@@ -673,11 +705,12 @@ export function createOlympiaViewmodel() {
     if (state.forendTimer > 0) {
       state.forendTimer = Math.max(0, state.forendTimer - clampedDt);
       const p = 1 - state.forendTimer / state.forendDuration; // 0 -> 1
-      // Sobe rápido até p=0.42 e volta firme até p=1.0
-      const pullCurve = p < 0.42
-        ? Math.sin((p / 0.42) * (Math.PI * 0.5))
-        : Math.cos(((p - 0.42) / 0.58) * (Math.PI * 0.5));
-      targetForendZ = pullCurve * 0.052;
+      // Puxa rápido até p=0.38, segura no fundo um instante, retorna firme
+      const pullCurve = p < 0.38
+        ? Math.sin((p / 0.38) * (Math.PI * 0.5))
+        : p < 0.55 ? 1
+        : Math.cos(((p - 0.55) / 0.45) * (Math.PI * 0.5));
+      targetForendZ = pullCurve * 0.085;
     }
     state.forendOffset = THREE.MathUtils.lerp(state.forendOffset, targetForendZ, Math.min(1, clampedDt * 36));
     forendGroup.position.z = state.forendOffset;
@@ -690,7 +723,7 @@ export function createOlympiaViewmodel() {
     let targetRotZ = 0;
     let targetBarrelAngle = 0;
     let targetLeverAngle = 0;
-    let handTarget = { x: -0.016, y: -0.010, z: -0.145 + state.forendOffset };
+    let handTarget = { x: -0.016, y: -0.010, z: -0.178 + state.forendOffset };
 
     // ---------------------------------------------------------
     // ANIMAÇÃO 1: PUXAR / SELECIONAR ARMA (Estilo Cold War)
@@ -916,6 +949,44 @@ export function createOlympiaViewmodel() {
     syncHandToBarrelPoint(handTarget.x, handTarget.y, handTarget.z);
   };
 
+  if (skin === 'hangman') {
+    const hangmanMat = new THREE.MeshStandardMaterial({
+      color: 0xe0720e,
+      roughness: 0.36,
+      metalness: 0.5,
+    });
+    receiverMesh.material = hangmanMat;
+
+    // forend (a puxada) marrom → laranja também
+    forendWood.material = hangmanMat;
+
+    // madeira da coronha/grip → branco pintado
+    woodMat.map = null;
+    woodMat.color.setHex(0xe6e2da);
+    woodMat.roughness = 0.62;
+    woodMat.metalness = 0.08;
+    woodMat.needsUpdate = true;
+
+    // canos cinza → branco frio (como na ref da skin)
+    barrelMat.map = null;
+    barrelMat.color.setHex(0xe8ecf0);
+    barrelMat.roughness = 0.28;
+    barrelMat.metalness = 0.55;
+    barrelMat.needsUpdate = true;
+
+    const decalTex = createHangmanDecalTexture();
+    [-1, 1].forEach((side) => {
+      const decal = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.086, 0.0215),
+        new THREE.MeshStandardMaterial({ map: decalTex, roughness: 0.4, metalness: 0.4 })
+      );
+      decal.name = 'HangmanDecal';
+      decal.position.set(side * 0.0183, 0.016, -0.005);
+      decal.rotation.y = side * Math.PI / 2;
+      animRoot.add(decal);
+    });
+  }
+
   return gun;
 }
 
@@ -933,15 +1004,15 @@ export const OLYMPIA_CONFIG = {
   reserveAmmo: 38,
   reloadTimeMs: 2350,
 
-  hipPosition: new THREE.Vector3(0.128, -0.128, -0.228),
-  hipRotation: new THREE.Euler(0.004, 0.048, 0.09),
+  hipPosition: new THREE.Vector3(0.168, -0.156, -0.215),
+  hipRotation: new THREE.Euler(-0.024, 0.068, 0.11),
 
-  adsPosition: new THREE.Vector3(0.0, -0.0565, -0.255),
+  adsPosition: new THREE.Vector3(0.0, -0.084, -0.255),
   adsRotation: new THREE.Euler(0.0, 0.0, 0.0),
 
   inspectPosition: new THREE.Vector3(0.04, -0.04, -0.25),
   inspectRotation: new THREE.Euler(0.28, 0.52, 0.68),
 
-  leftHandOffset: new THREE.Vector3(-0.016, -0.010, -0.195),
+  leftHandOffset: new THREE.Vector3(-0.016, -0.010, -0.205),
   rightHandOffset: new THREE.Vector3(0.012, -0.032, 0.078),
 };

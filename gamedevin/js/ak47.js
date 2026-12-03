@@ -61,6 +61,144 @@ function createAKSteelTexture() {
 }
 
 /**
+ * Tampa superior do receptor — acabamento fosco envelhecido (poeira, riscos, tinta de calor)
+ */
+function createAKCoverTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+
+  const grad = ctx.createLinearGradient(0, 0, 0, 128);
+  grad.addColorStop(0, '#787868');
+  grad.addColorStop(0.45, '#5c5c50');
+  grad.addColorStop(1, '#3e3e36');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 128);
+
+  // poeira/grãos finos
+  for (let i = 0; i < 700; i++) {
+    const v = 60 + Math.random() * 50;
+    ctx.fillStyle = `rgba(${v},${v},${v - 8},${0.10 + Math.random() * 0.14})`;
+    ctx.fillRect(Math.random() * 256, Math.random() * 128, 1.6, 1.2);
+  }
+  // riscos longitudinais claros (desgaste de uso)
+  ctx.strokeStyle = 'rgba(190, 192, 178, 0.16)';
+  for (let i = 0; i < 22; i++) {
+    ctx.lineWidth = Math.random() * 1.1;
+    ctx.beginPath();
+    const y = Math.random() * 128;
+    ctx.moveTo(Math.random() * 90, y);
+    ctx.lineTo(110 + Math.random() * 146, y + (Math.random() - 0.5) * 14);
+    ctx.stroke();
+  }
+  // manchas escuras de calor/desgaste
+  for (let i = 0; i < 10; i++) {
+    ctx.fillStyle = 'rgba(30, 30, 24, 0.10)';
+    ctx.beginPath();
+    ctx.ellipse(Math.random() * 256, Math.random() * 128, 14 + Math.random() * 22, 6 + Math.random() * 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const t = new THREE.CanvasTexture(canvas);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+/**
+ * Textura de pavê de diamantes (skin "Diamante") — losangos facetados em fileiras
+ */
+function createAKDiamondTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#565b64';
+  ctx.fillRect(0, 0, 256, 256);
+
+  const s = 16; // altura do losango
+  for (let ry = -1; ry < 256 / s + 1; ry++) {
+    const off = ry % 2 ? s / 2 : 0;
+    for (let cx = -1; cx < 256 / s + 1; cx++) {
+      const px = cx * s + off + s / 2;
+      const py = ry * s + s / 2;
+      ctx.fillStyle = '#cfd4dc';
+      ctx.beginPath(); ctx.moveTo(px - s / 2, py); ctx.lineTo(px, py - s / 2); ctx.lineTo(px, py); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#aeb4be';
+      ctx.beginPath(); ctx.moveTo(px, py - s / 2); ctx.lineTo(px + s / 2, py); ctx.lineTo(px, py); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#83898f';
+      ctx.beginPath(); ctx.moveTo(px - s / 2, py); ctx.lineTo(px, py + s / 2); ctx.lineTo(px, py); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#6a707a';
+      ctx.beginPath(); ctx.moveTo(px + s / 2, py); ctx.lineTo(px, py + s / 2); ctx.lineTo(px, py); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(40, 44, 52, 0.5)';
+      ctx.lineWidth = 0.6;
+      ctx.beginPath();
+      ctx.moveTo(px - s / 2, py); ctx.lineTo(px, py - s / 2); ctx.lineTo(px + s / 2, py); ctx.lineTo(px, py + s / 2);
+      ctx.closePath(); ctx.stroke();
+      if (Math.random() < 0.35) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+        ctx.fillRect(px - s / 4 + Math.random() * 2, py - s / 4, 1.4, 1.4);
+      }
+    }
+  }
+  const t = new THREE.CanvasTexture(canvas);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+/**
+ * Textura ouro com pontinhos de diamante (corpo da skin "Diamante")
+ * — base dourada + gemas facetadas esparsas; 1 canvas, custo zero de geometria
+ */
+function createAKGoldDiamondTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+
+  const grad = ctx.createLinearGradient(0, 0, 256, 256);
+  grad.addColorStop(0, '#cfa54c');
+  grad.addColorStop(0.5, '#b8923e');
+  grad.addColorStop(1, '#96742c');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 256);
+
+  // riscos finos no metal dourado
+  ctx.strokeStyle = 'rgba(240, 220, 160, 0.14)';
+  for (let i = 0; i < 30; i++) {
+    ctx.lineWidth = Math.random();
+    ctx.beginPath();
+    const y = Math.random() * 256;
+    ctx.moveTo(Math.random() * 80, y);
+    ctx.lineTo(120 + Math.random() * 136, y + (Math.random() - 0.5) * 18);
+    ctx.stroke();
+  }
+
+  // pontinhos de diamante — losangos facetados pequenos e esparsos
+  const drawGem = (px, py, s) => {
+    ctx.fillStyle = '#dde3ec';
+    ctx.beginPath(); ctx.moveTo(px - s / 2, py); ctx.lineTo(px, py - s / 2); ctx.lineTo(px, py); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#b8c0cc';
+    ctx.beginPath(); ctx.moveTo(px, py - s / 2); ctx.lineTo(px + s / 2, py); ctx.lineTo(px, py); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#8a929e';
+    ctx.beginPath(); ctx.moveTo(px - s / 2, py); ctx.lineTo(px, py + s / 2); ctx.lineTo(px, py); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#6e7683';
+    ctx.beginPath(); ctx.moveTo(px + s / 2, py); ctx.lineTo(px, py + s / 2); ctx.lineTo(px, py); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.fillRect(px - 1.2, py - s / 3, 1.4, 1.4);
+  };
+  for (let ry = 0; ry < 256 / 18; ry++) {
+    for (let cx = 0; cx < 256 / 18; cx++) {
+      const px = cx * 18 + 9 + (ry % 2 ? 9 : 0) + (Math.random() - 0.5) * 4;
+      const py = ry * 18 + 9 + (Math.random() - 0.5) * 4;
+      drawGem(px, py, 6 + Math.random() * 2);
+    }
+  }
+  const t = new THREE.CanvasTexture(canvas);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+/**
  * Textura de madeira laminada envernizada (guarda-mão e coronha)
  */
 function createAKWoodTexture() {
@@ -143,9 +281,10 @@ function createRearSightScaleTexture() {
  * Constrói a AK-47 / AKM refinada com corpo esculpido, carregador curvo contínuo
  * e puxada do ferrolho corretamente posicionada no lado direito (+X)
  */
-export function createAK47Viewmodel() {
+export function createAK47Viewmodel(skin) {
   const gun = new THREE.Group();
   gun.name = 'AK47_RefinedViewmodel';
+  const jewelParts = []; // peças cravejadas quando skin === 'diamante'
 
   const animRoot = new THREE.Group();
   gun.add(animRoot);
@@ -159,9 +298,9 @@ export function createAK47Viewmodel() {
   });
 
   const dustCoverMat = new THREE.MeshStandardMaterial({
-    color: 0x626a74,
-    roughness: 0.34,
-    metalness: 0.42,
+    map: createAKCoverTexture(),
+    roughness: 0.46,
+    metalness: 0.38,
   });
 
   const darkSteelMat = new THREE.MeshStandardMaterial({
@@ -233,6 +372,7 @@ export function createAK47Viewmodel() {
 
   const receiverMesh = new THREE.Mesh(bodyGeo, [dustCoverMat, steelMat]);
   animRoot.add(receiverMesh);
+  jewelParts.push(receiverMesh);
 
   // Nervura central discreta no topo do dust cover
   const topSpine = new THREE.Mesh(
@@ -241,6 +381,7 @@ export function createAK47Viewmodel() {
   );
   topSpine.position.set(0, 0.0445, 0.060);
   animRoot.add(topSpine);
+  jewelParts.push(topSpine);
 
   // 3 nervuras estampadas RENTES à curva do dust cover (sem parecer arame solto)
   [0.016, 0.064, 0.112].forEach((rz) => {
@@ -251,6 +392,7 @@ export function createAK47Viewmodel() {
     rib.rotation.z = Math.PI * 0.04;
     rib.position.set(0, 0.0284, rz);
     animRoot.add(rib);
+    jewelParts.push(rib);
   });
 
   // Marca estampada oval acima do encaixe do carregador (Magwell Dimple)
@@ -262,6 +404,34 @@ export function createAK47Viewmodel() {
     dimple.position.set(side * 0.0162, 0.010, -0.012);
     animRoot.add(dimple);
   });
+
+  // Receptor inferior estampado (as "paredes" que faltavam — encorpa a arma na visão do jogador)
+  const lowerRecv = new THREE.Mesh(new THREE.BoxGeometry(0.030, 0.030, 0.192), steelMat);
+  lowerRecv.position.set(0, -0.015, 0.058);
+  animRoot.add(lowerRecv);
+  jewelParts.push(lowerRecv);
+
+  // Rebites do estampado (padrão real: 2 dianteiros do trunnion + 2 traseiros) — leem muito na lateral
+  const rivetGeo = new THREE.CylinderGeometry(0.0018, 0.0018, 0.0032, 8);
+  [[-0.002, -0.026], [-0.014, -0.026], [-0.002, 0.106], [-0.014, 0.152]].forEach(([ry, rz]) => {
+    [-1, 1].forEach((side) => {
+      const rv = new THREE.Mesh(rivetGeo, darkSteelMat);
+      rv.rotation.z = Math.PI / 2;
+      rv.position.set(side * 0.0156, ry, rz);
+      animRoot.add(rv);
+    });
+  });
+  // Pino do eixo do martelo/gatilho
+  const trigPin = new THREE.Mesh(rivetGeo, darkSteelMat);
+  trigPin.rotation.z = Math.PI / 2;
+  trigPin.position.set(0.0156, -0.013, 0.066);
+  animRoot.add(trigPin);
+
+  // Alavanca de liberação do carregador (paddle na frente do guarda-mato — assinatura AK)
+  const magRelease = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.016, 0.030), darkSteelMat);
+  magRelease.position.set(0, -0.032, 0.020);
+  magRelease.rotation.x = 0.10;
+  animRoot.add(magRelease);
 
   // Botão traseiro da mola recuperadora (encaixado rente na tampa traseira)
   const rearRecoilButton = new THREE.Mesh(
@@ -364,15 +534,31 @@ export function createAK47Viewmodel() {
   rearSightLeaf.rotation.x = 0.14;
   animRoot.add(rearSightLeaf);
 
-  // Entalhe em U da alça de mira (alinhado em y = 0.056)
+  // Cursor da régua (o bloco que desliza sobre a leaf — detalhe que lee de cima)
+  const sightSlider = new THREE.Mesh(
+    new THREE.BoxGeometry(0.016, 0.006, 0.009),
+    darkSteelMat
+  );
+  sightSlider.position.set(0, 0.0555, -0.052);
+  sightSlider.rotation.x = 0.14;
+  animRoot.add(sightSlider);
+
+  // Bloco do entalhe em U da alça de mira — vão largo com fundo ABAIXO da linha
+  // de mira (y ≈ 0.0535) para o poste frontal ler como "( I )" de qualquer ângulo
   [-1, 1].forEach((side) => {
-    const notchWall = new THREE.Mesh(
-      new THREE.BoxGeometry(0.0052, 0.0046, 0.005),
+    const ear = new THREE.Mesh(
+      new THREE.BoxGeometry(0.006, 0.016, 0.009),
       darkSteelMat
     );
-    notchWall.position.set(side * 0.0046, 0.0556, -0.036);
-    animRoot.add(notchWall);
+    ear.position.set(side * 0.0115, 0.058, -0.0335);
+    animRoot.add(ear);
   });
+  const notchBase = new THREE.Mesh(
+    new THREE.BoxGeometry(0.029, 0.004, 0.009),
+    darkSteelMat
+  );
+  notchBase.position.set(0, 0.048, -0.0335);
+  animRoot.add(notchBase);
 
   // ==========================================
   // 4. GUARDA-MÃO DE MADEIRA LAMINADA ESCULPIDO
@@ -397,14 +583,28 @@ export function createAK47Viewmodel() {
   const lowerHandguard = new THREE.Mesh(lowerHandguardGeo, woodMat);
   animRoot.add(lowerHandguard);
 
-  // Guarda-mão superior de madeira sobre o tubo de gases (com fenda de ventilação real)
+  // Guarda-mão superior de madeira — peça cheia sobre o tubo de gases (lê de trás e de lado)
   const upperHandguard = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.0122, 0.0128, 0.132, 16),
+    new THREE.BoxGeometry(0.030, 0.019, 0.132),
     woodMat
   );
-  upperHandguard.rotation.x = Math.PI / 2;
-  upperHandguard.position.set(0, 0.032, -0.152);
+  upperHandguard.position.set(0, 0.028, -0.152);
   animRoot.add(upperHandguard);
+  const upperHGRound = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.0145, 0.0145, 0.132, 14),
+    woodMat
+  );
+  upperHGRound.rotation.x = Math.PI / 2;
+  upperHGRound.position.set(0, 0.0375, -0.152);
+  animRoot.add(upperHGRound);
+  // gás escape vents (2 fendas escuras na lateral da madeira)
+  [-0.115, -0.145].forEach((vz) => {
+    [-1, 1].forEach((side) => {
+      const vent = new THREE.Mesh(new THREE.BoxGeometry(0.0016, 0.007, 0.016), darkSteelMat);
+      vent.position.set(side * 0.0154, 0.030, vz);
+      animRoot.add(vent);
+    });
+  });
 
   // Abraçadeiras metálicas dianteira e traseira
   [-0.082, -0.224].forEach((fz) => {
@@ -477,11 +677,16 @@ export function createAK47Viewmodel() {
   frontSightTower.position.set(0, 0.031, frontSightZ);
   animRoot.add(frontSightTower);
 
+  const sightPostMat = new THREE.MeshStandardMaterial({
+    color: 0x565e66,
+    roughness: 0.45,
+    metalness: 0.6,
+  });
   const frontSightPin = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.0010, 0.0013, 0.014, 8),
-    chromeBoltMat
+    new THREE.CylinderGeometry(0.0022, 0.0026, 0.019, 8),
+    sightPostMat
   );
-  frontSightPin.position.set(0, 0.051, frontSightZ);
+  frontSightPin.position.set(0, 0.0525, frontSightZ);
   animRoot.add(frontSightPin);
 
   const frontSightHood = new THREE.Mesh(
@@ -496,12 +701,28 @@ export function createAK47Viewmodel() {
   // 6. CORONHA DE MADEIRA & EMPUNHADURA
   // ==========================================
   const stockNeck = new THREE.Mesh(
-    new THREE.BoxGeometry(0.027, 0.036, 0.145),
+    new THREE.BoxGeometry(0.032, 0.046, 0.150),
     woodMat
   );
-  stockNeck.position.set(0, 0.002, 0.232);
+  stockNeck.position.set(0, 0.0, 0.236);
   stockNeck.rotation.x = -0.14;
   animRoot.add(stockNeck);
+  jewelParts.push(stockNeck);
+
+  // Soleira metálica da coronha + fenda de bandoleira na lateral esquerda
+  const buttPlate = new THREE.Mesh(
+    new THREE.BoxGeometry(0.033, 0.052, 0.007),
+    darkSteelMat
+  );
+  buttPlate.position.set(0, -0.0085, 0.312);
+  buttPlate.rotation.x = -0.14;
+  animRoot.add(buttPlate);
+  const slingSlot = new THREE.Mesh(
+    new THREE.BoxGeometry(0.006, 0.017, 0.024),
+    darkSteelMat
+  );
+  slingSlot.position.set(-0.017, 0.010, 0.196);
+  animRoot.add(slingSlot);
 
   const pistolGrip = new THREE.Mesh(
     new THREE.BoxGeometry(0.027, 0.088, 0.040),
@@ -510,13 +731,24 @@ export function createAK47Viewmodel() {
   pistolGrip.position.set(0, -0.044, 0.118);
   pistolGrip.rotation.x = -0.32;
   animRoot.add(pistolGrip);
+  jewelParts.push(pistolGrip);
 
+  // Guarda-mato aberto + gatilho visível (arco real em vez de caixa)
   const triggerGuard = new THREE.Mesh(
-    new THREE.BoxGeometry(0.013, 0.020, 0.046),
+    new THREE.TorusGeometry(0.0135, 0.0026, 6, 14, Math.PI * 0.9),
     darkSteelMat
   );
-  triggerGuard.position.set(0, -0.011, 0.072);
+  triggerGuard.rotation.set(0, Math.PI / 2, Math.PI * 0.05);
+  triggerGuard.position.set(0, -0.034, 0.072);
   animRoot.add(triggerGuard);
+
+  const triggerShoe = new THREE.Mesh(
+    new THREE.BoxGeometry(0.004, 0.020, 0.006),
+    darkSteelMat
+  );
+  triggerShoe.position.set(0, -0.038, 0.068);
+  triggerShoe.rotation.x = 0.18;
+  animRoot.add(triggerShoe);
 
   // ==========================================
   // 7. CARREGADOR CURVO CONTÍNUO (BANANA MAG REAL + BALAS 3D 7.62MM)
@@ -904,6 +1136,31 @@ export function createAK47Viewmodel() {
     }
   };
 
+  if (skin === 'diamante') {
+    const diamondMat = new THREE.MeshStandardMaterial({
+      map: createAKGoldDiamondTexture(),
+      roughness: 0.24,
+      metalness: 0.6,
+    });
+    jewelParts.forEach((m) => {
+      m.material = Array.isArray(m.material) ? m.material.map(() => diamondMat) : diamondMat;
+    });
+    // dourado em todo o resto — cano, gas, miras, guarda-mão, coronha, pente, ferrolho
+    const jewelSet = new Set(jewelParts);
+    const goldMat = new THREE.MeshStandardMaterial({
+      map: createAKSteelTexture(),
+      color: 0xdbb054,
+      roughness: 0.3,
+      metalness: 0.8,
+    });
+    animRoot.traverse((n) => {
+      if (!n.isMesh || jewelSet.has(n)) return;
+      const mats = Array.isArray(n.material) ? n.material : [n.material];
+      if (mats.some((m) => m && m.isMeshBasicMaterial)) return; // flash de boca
+      n.material = goldMat;
+    });
+  }
+
   return gun;
 }
 
@@ -919,10 +1176,10 @@ export const AK47_CONFIG = {
   reserveAmmo: 180,
   reloadTimeMs: 2200,
 
-  hipPosition: new THREE.Vector3(0.128, -0.078, -0.335),
-  hipRotation: new THREE.Euler(0.018, 0.05, 0.10),
+  hipPosition: new THREE.Vector3(0.10, -0.115, -0.27),
+  hipRotation: new THREE.Euler(0.012, -0.07, 0.12),
 
-  adsPosition: new THREE.Vector3(0.0, -0.0535, -0.375),
+  adsPosition: new THREE.Vector3(0.0, -0.062, -0.375),
   adsRotation: new THREE.Euler(0.0, 0.0, 0.0),
 
   inspectPosition: new THREE.Vector3(0.04, -0.04, -0.24),

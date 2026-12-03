@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { createColdWarOperatorMesh } from './bot_operator.js';
 import { playAK47Shot, createAK47Viewmodel, AK47_CONFIG } from './ak47.js';
 import { createOlympiaViewmodel, OLYMPIA_CONFIG } from './olympia.js';
+import { createKrig6Viewmodel, KRIG6_CONFIG } from './krig6.js';
+import { createM1911Viewmodel, M1911_CONFIG } from './m1911.js';
 import { buildMp5, buildXm4, buildFfar, buildPistol } from './viewmodel.js';
 
 const _v = new THREE.Vector3();
@@ -11,6 +13,13 @@ const _aim = new THREE.Vector3();
 const RIFLE_MOUNT = new THREE.Vector3(0.02, 0.345, 0.24);
 const PISTOL_MOUNT = new THREE.Vector3(0.005, 0.34, 0.34);
 
+// circuito de kite aprendido das gravações: perímetro do pátio (oeste↓sul→leste→norte),
+// sentido anti-horário — igual às rotas que o jogador correu nas 10 partidas
+const KITE_LOOP = [
+  [-20.5, -9], [-21, 5], [-20.5, 15.5], [-17, 20.3], [-8, 21], [3, 20.8], [13, 20.3], [19, 18.5],
+  [21, 9], [21, -2], [20.5, -11], [16, -12.5], [7, -11.8], [-2, -11.5], [-11, -11.5], [-17.5, -11],
+];
+
 function stripArms(g) {
   const arms = g.getObjectByName('TacticalArms_MW2019');
   if (arms) g.remove(arms);
@@ -19,16 +28,37 @@ function stripArms(g) {
 
 const GUN_DEFS = {
   ak47: () => ({ mesh: createAK47Viewmodel(), grip: AK47_CONFIG.rightHandOffset, guard: AK47_CONFIG.leftHandOffset, muzzle: -0.478, mountPos: RIFLE_MOUNT }),
+  krig6: () => ({ mesh: createKrig6Viewmodel('estrela'), grip: KRIG6_CONFIG.rightHandOffset, guard: KRIG6_CONFIG.leftHandOffset, muzzle: -0.62, mountPos: RIFLE_MOUNT }),
   mp5: () => { const b = buildMp5(); return { mesh: stripArms(b.group), grip: b.anchors.rightHandTarget.pos, guard: b.anchors.leftHandTarget.pos, muzzle: b.muzzleZ, mountPos: RIFLE_MOUNT }; },
   xm4: () => { const b = buildXm4(); return { mesh: stripArms(b.group), grip: b.anchors.rightHandTarget.pos, guard: b.anchors.leftHandTarget.pos, muzzle: b.muzzleZ, mountPos: RIFLE_MOUNT }; },
   ffar: () => { const b = buildFfar(); return { mesh: stripArms(b.group), grip: b.anchors.rightHandTarget.pos, guard: b.anchors.leftHandTarget.pos, muzzle: b.muzzleZ, mountPos: RIFLE_MOUNT }; },
   shotgun: () => ({ mesh: createOlympiaViewmodel(), grip: OLYMPIA_CONFIG.rightHandOffset, guard: OLYMPIA_CONFIG.leftHandOffset, muzzle: -0.52, mountPos: RIFLE_MOUNT }),
   pistol: () => { const b = buildPistol(); return { mesh: stripArms(b.group), grip: b.anchors.rightHandTarget.pos, guard: b.anchors.leftHandTarget.pos, muzzle: b.muzzleZ, mountPos: PISTOL_MOUNT }; },
+  m1911: () => ({ mesh: createM1911Viewmodel(), grip: M1911_CONFIG.rightHandOffset, guard: M1911_CONFIG.leftHandOffset, muzzle: -0.31, mountPos: PISTOL_MOUNT }),
 };
 
 export class Bot {
   constructor(scene, map, pos) {
-    this.op = createColdWarOperatorMesh();
+    this.op = createColdWarOperatorMesh({
+      name: 'Spetsnaz_USSR',
+      palette: {
+        jacket: ['#2a3038', '#363d47', '#1a1e24'],
+        pants: ['#20242a', '#2c3139', '#14171b'],
+        vest: ['#1e2228', '#2a3038', '#13161a'],
+        strap: 0x1a1e24,
+        holster: 0x1c2026,
+        legStrap: 0x181c22,
+        boot: 0x14161a,
+        glove: 0x171a1f,
+        balaclava: '#181b20',
+      },
+      goggles: false,
+      fullSleeves: true,
+      tacticalHeadset: true,
+      spetsnazRig: true,
+      ussrArmFlag: true,
+      stance: 'tactical',
+    });
     this.root = this.op.root;
     this.root.position.copy(pos);
     scene.add(this.root);
@@ -41,6 +71,10 @@ export class Bot {
     this.speed = 5.4;
     this.damage = 26;
     this.fireCd = 0;
+    this.fireDelay = 0.34;
+    this.regenWait = 0;
+    this.regenTick = 0;
+    this.perks = new Map();
     this.reviveT = 0;
     this.beingRevivedT = 0;
     this.reviving = false;
@@ -79,7 +113,7 @@ export class Bot {
     this.points = 500;
     this.mission = null;
     this.missionT = 0;
-    this.setWeapon('pistol');
+    this.setWeapon('krig6');
   }
 
   callTo(pos, target) {
@@ -98,10 +132,12 @@ export class Bot {
   takeDamage(dmg, onDowned) {
     if (this.status !== 'ALIVE') return;
     this.hp -= dmg;
+    if (this.regenWait <= 0) this.regenWait = 4;
     if (this.hp <= 0) {
       this.hp = 0;
       this.status = 'DOWNED';
       this.op.state = 'DOWNED';
+      this.op.setWeaponMesh(null);
       this.bleedT = 28;
       this.reviveT = 0;
       this.beingRevivedT = 0;
@@ -113,10 +149,18 @@ export class Bot {
   revive() {
     this.status = 'ALIVE';
     this.op.state = 'COMBAT';
+    this.setWeapon(this.weaponId);
     this.hp = this.maxHp;
     this.reviveT = 0;
     this.beingRevivedT = 0;
     this.marker.visible = false;
+  }
+
+  _takePerk(pm) {
+    this.perks.set(pm.id, pm);
+    if (pm.id === 'jugg') { this.maxHp = 250; this.hp = 250; }
+    if (pm.id === 'tap') this.damage = Math.round(this.damage * 1.35);
+    if (pm.id === 'cola') this.fireDelay *= 0.72;
   }
 
   die() {
@@ -154,7 +198,7 @@ export class Bot {
     const bz = this.map.getZoneAtPosition(bp);
     const tz = this.map.getZoneAtPosition(targetPos);
     if (bz !== tz) {
-      const wp = this.map._getNextZoneWaypoint(bz, tz);
+      const wp = this.map._getNextZoneWaypoint(bz, tz, bp);
       if (wp) goal = wp;
     }
     _v.subVectors(goal, bp);
@@ -230,7 +274,7 @@ export class Bot {
     for (const d of sh.doors) {
       if (!d.isOpen && sh.points() >= d.cost) return { type: 'door', pos: d.position };
     }
-    const ORDER = { pistol: 0, shotgun: 1, mp5: 2, xm4: 3, ffar: 4, ak47: 5 };
+    const ORDER = { pistol: 0, shotgun: 1, mp5: 2, xm4: 3, ffar: 4, ak47: 5, m4a1: 6, krig6: 7, rpd: 8 };
     for (const wb of sh.wallBuys) {
       const wid = sh.buyToWeapon[wb.weaponId];
       if (wid && (ORDER[wid] || 0) > (ORDER[this.weaponId] || 0) && sh.points() >= wb.cost + 400) {
@@ -275,9 +319,9 @@ export class Bot {
           this.mission = null;
           return;
         }
-      } else if (call.kind === 'perk' && dxz(call.obj.group.position) < 2.6 && !sh.playerHasPerk(call.obj.id) && sh.points() >= call.obj.price) {
+      } else if (call.kind === 'perk' && dxz(call.obj.group.position) < 2.6 && !this.perks.has(call.obj.id) && sh.points() >= call.obj.price) {
         sh.spend(call.obj.price);
-        sh.givePerk(call.obj);
+        this._takePerk(call.obj);
         sh.announce(`ALIADO COMPROU ${call.obj.name.toUpperCase()}`);
         this.mission = null;
         return;
@@ -299,7 +343,7 @@ export class Bot {
       if (d.isOpen || dxz(d.position) >= 3.0) continue;
       if (sh.tryDoor(d)) { sh.announce(`ALIADO COMPROU ${d.label.toUpperCase()}`); return; }
     }
-    const ORDER = { pistol: 0, shotgun: 1, mp5: 2, xm4: 3, ffar: 4, ak47: 5 };
+    const ORDER = { pistol: 0, shotgun: 1, mp5: 2, xm4: 3, ffar: 4, ak47: 5, m4a1: 6, krig6: 7, rpd: 8 };
     for (const wb of sh.wallBuys) {
       if (dxz(wb.position) >= 2.8) continue;
       const wid = sh.buyToWeapon[wb.weaponId];
@@ -313,10 +357,10 @@ export class Bot {
       }
     }
     for (const pm of sh.perks) {
-      if (dxz(pm.group.position) >= 2.6 || sh.playerHasPerk(pm.id)) continue;
+      if (dxz(pm.group.position) >= 2.6 || this.perks.has(pm.id)) continue;
       if (sh.points() >= pm.price + 400) {
         sh.spend(pm.price);
-        sh.givePerk(pm);
+        this._takePerk(pm);
         sh.announce(`ALIADO COMPROU ${pm.name.toUpperCase()}`);
         return;
       }
@@ -351,7 +395,7 @@ export class Bot {
     const bp = this.root.position, zp = t.root.position;
     this.root.rotation.y = Math.atan2(zp.x - bp.x, zp.z - bp.z);
     if (this.fireCd > 0) return;
-    this.fireCd = 0.34;
+    this.fireCd = this.fireDelay;
 
     this.op.triggerFire();
     playAK47Shot();
@@ -385,6 +429,20 @@ export class Bot {
     const bp = this.root.position;
     this.reviving = false;
 
+    // catch-up: ficou preso numa zona fechada / longe demais -> reposiciona perto do jogador
+    const dp = Math.hypot(bp.x - ctx.playerPos.x, bp.z - ctx.playerPos.z);
+    const farLim = ctx.playerDowned ? 18 : 24, farWait = ctx.playerDowned ? 2500 : 6000;
+    if (dp > farLim) this._farSince = this._farSince || performance.now();
+    else this._farSince = 0;
+    if (this._farSince && performance.now() - this._farSince > farWait) {
+      const a = Math.random() * Math.PI * 2;
+      bp.set(ctx.playerPos.x + Math.sin(a) * 1.6, 0, ctx.playerPos.z + Math.cos(a) * 1.6);
+      this.map.resolveCollisions(bp, 0.38);
+      this.mission = null;
+      this._farSince = 0;
+      this._detourT = 0;
+    }
+
     this.interactT -= dt;
     if (this.interactT <= 0) {
       this.interactT = 0.4;
@@ -408,7 +466,8 @@ export class Bot {
       if (d < 1.9) {
         this.reviving = true;
         this.reviveT += dt;
-        if (this.reviveT >= 3.5) ctx.onRevivePlayer();
+        const rt = ctx.shop && ctx.shop.playerHasPerk && ctx.shop.playerHasPerk('revive') ? 1.75 : 3.5;
+        if (this.reviveT >= rt) ctx.onRevivePlayer();
       } else {
         this.reviveT = Math.max(0, this.reviveT - dt * 2);
       }
@@ -418,7 +477,9 @@ export class Bot {
       const threat = this._nearestThreat(ctx.zombies);
       this.missionT += dt;
       if (this.mission && this.mission.type === 'call') {
-        const mp = this.mission.pos;
+        const th = this._nearestThreat(ctx.zombies);
+        if (th && Math.hypot(th.root.position.x - bp.x, th.root.position.z - bp.z) < 3) this.mission = null;
+        const mp = this.mission ? this.mission.pos : bp;
         const dxz = Math.hypot(bp.x - mp.x, bp.z - mp.z);
         if (this.missionT > 30 || dxz < (this.mission.target ? 2.3 : 1.6)) {
           this.mission = null;
@@ -435,13 +496,43 @@ export class Bot {
       } else if (threat) {
         const zp = threat.root.position;
         const d = Math.hypot(zp.x - bp.x, zp.z - bp.z);
-        if (d < 4.5) {
-          const fx = (bp.x - zp.x) / d, fz = (bp.z - zp.z) / d;
-          this._navigate(dt, _aim.set(bp.x + fx * 5, 0, bp.z + fz * 5), 6.2);
-        } else if (d > 9.5) {
-          this._navigate(dt, zp, this.speed);
+        let crowd = 0;
+        for (const z of ctx.zombies) {
+          if (z.dead || !z.hasEnteredArena) continue;
+          const zp2 = z.root.position;
+          if ((zp2.x - bp.x) ** 2 + (zp2.z - bp.z) ** 2 < 64) crowd++;
+        }
+        if (!this._kiting && (d < 4.2 || crowd >= 4)) {
+          this._kiting = true;
+          let bi = 0, bd = Infinity;
+          for (let i = 0; i < KITE_LOOP.length; i++) {
+            const dd = (KITE_LOOP[i][0] - bp.x) ** 2 + (KITE_LOOP[i][1] - bp.z) ** 2;
+            if (dd < bd) { bd = dd; bi = i; }
+          }
+          this._kiteI = bi;
+        }
+        if (this._kiting && d > 7 && crowd <= 1) this._kiting = false;
+        if (this._kiting) {
+          let wp = KITE_LOOP[this._kiteI % KITE_LOOP.length];
+          let wpd = Math.hypot(wp[0] - bp.x, wp[1] - bp.z);
+          if (wpd < 2.2) { this._kiteI++; wp = KITE_LOOP[this._kiteI % KITE_LOOP.length]; }
+          let blocked = false;
+          for (const z of ctx.zombies) {
+            if (z.dead || !z.hasEnteredArena) continue;
+            const zp2 = z.root.position;
+            if ((zp2.x - wp[0]) ** 2 + (zp2.z - wp[1]) ** 2 < 9) { blocked = true; break; }
+          }
+          if (blocked) { this._kiteI++; wp = KITE_LOOP[this._kiteI % KITE_LOOP.length]; }
+          this._navigate(dt, _aim.set(wp[0], 0, wp[1]), 6.4);
+        } else if (d < 9.5) {
+          if (!this._orbitSign || Math.random() < dt * 0.25) this._orbitSign = Math.random() < 0.5 ? 1 : -1;
+          const fx = (zp.x - bp.x) / d, fz = (zp.z - bp.z) / d;
+          const s = this._orbitSign;
+          const ring = Math.max(-2, Math.min(2, 6 - d));
+          _aim.set(bp.x - fz * s * 3.2 + fx * ring, 0, bp.z + fx * s * 3.2 + fz * ring);
+          this._navigate(dt, _aim, 5.6);
         } else {
-          this.moveSpd = 0;
+          this._navigate(dt, zp, this.speed);
         }
       } else {
         if (!this.mission || this.missionT > 25 ||
